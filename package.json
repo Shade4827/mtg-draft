@@ -1,0 +1,29 @@
+{
+  "name": "mtg-draft",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "nuxt build",
+    "dev": "nuxt dev",
+    "generate": "nuxt generate",
+    "preview": "nuxt build && wrangler dev --config .output/server/wrangler.json",
+    "deploy": "nuxt build && wrangler deploy --config .output/server/wrangler.json",
+    "cf-typegen": "wrangler types",
+    "lint": "vp lint",
+    "fmt": "vp fmt",
+    "check": "vp check",
+    "test": "vp test",
+    "postinstall": "nuxt prepare"
+  },
+  "dependencies": {
+    "nuxt": "^4.6.4",
+    "vue": "^3.5.44",
+    "vue-router": "^5.4.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.5",
+    "vite-plus": "1.5.0",
+    "wrangler": "^4.158.0"
+  },
+  "packageManager": "pnpm@12.18.0"
+}
