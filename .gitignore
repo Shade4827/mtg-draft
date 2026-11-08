@@ -23,7 +23,7 @@ logs
 .env.*
 !.env.example
 
-# Cloudflare / Wrangler
+# Cloudflare と Wrangler
 .wrangler
 .dev.vars
 .dev.vars.*

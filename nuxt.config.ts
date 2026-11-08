@@ -19,14 +19,14 @@ export default defineNuxtConfig({
       nodeCompat: true,
     },
   },
-  // nitropack 2.12+ already emulates Cloudflare bindings in dev.
-  // Do not add nitro-cloudflare-dev; it starts a second proxy.
+  // nitropack 2.12 以降は、開発時の Cloudflare バインディングのエミュレーションを内蔵している。
+  // nitro-cloudflare-dev は足さない。プロキシが二重になる。
   hooks: {
     "nitro:init"(nitro) {
       nitro.hooks.hook("compiled", async () => {
-        // Cloudflare applies every matching _headers rule, so overlapping
-        // Cache-Control lines from Nitro would stack. Rewrite them so the
-        // most specific rule wins. See the Workers Nuxt migration guide.
+        // Cloudflare は一致した _headers をすべて適用する。Nitro が出す
+        // Cache-Control が重なると値が積み上がるので、より具体的なルールが勝つように書き直す。
+        // Workers 向け Nuxt 移行ガイドを参照。
         const base = nitro.options.baseURL.replace(/\/$/, "");
         const rules = Object.entries(nitro.options.routeRules)
           .filter(([, rule]) => rule.headers)

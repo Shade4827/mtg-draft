@@ -1,7 +1,7 @@
 import { defineConfig } from "vite-plus";
 
-// Nuxt owns the app bundler (`nuxt dev` / `nuxt build`).
-// This file configures Vite+ only: format, lint, typecheck, and unit tests.
+// アプリのバンドラは Nuxt（`nuxt dev` / `nuxt build`）が持つ。
+// このファイルは Vite+ のフォーマット、リント、型チェック、ユニットテストだけを設定する。
 export default defineConfig({
   fmt: {},
   lint: {
