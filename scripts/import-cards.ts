@@ -85,7 +85,9 @@ async function main(): Promise<void> {
       lockId,
     });
     const writtenNote = written > 0 ? `、書き込み行数の合計 ${written}` : "";
-    console.log(`取り込み完了。公開スロット ${target}、${count} 件、更新日 ${updatedAt}${writtenNote}`);
+    console.log(
+      `取り込み完了。公開スロット ${target}、${count} 件、更新日 ${updatedAt}${writtenNote}`,
+    );
   } finally {
     await releaseLock(client, lockId).catch((error: unknown) => {
       console.error(error instanceof Error ? error.message : error);
