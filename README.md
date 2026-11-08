@@ -136,6 +136,8 @@ AGENTS.md            エージェント向けの言語規則とコマンド
 
 3. カスタムドメイン `draft.shade4827.net` を、Cloudflare ダッシュボードでこの Worker に付けます（Workers → `mtg-draft` → ドメインとルート）。`wrangler.jsonc` の `routes` はコメントのままです。ダッシュボードでルートを作ったあと、コメントを外して宣言することもできます。
 
+プルリクエストのプレビュー（Workers Builds の Preview URL）には `wrangler.jsonc` の `previews` が必要です。空のオブジェクトにしてあり、本番の `draft.shade4827.net` はプレビューに付きません。Durable Objects などを `env` から読むようになったら、プレビュー用のバインディングも `previews` に足します。
+
 補足:
 
 - `compatibility_date` は `2026-11-08` です。`2026-08-04` 以降は `nodejs_compat` が既定で有効なので、フラグは足していません。Nitro が生成する設定には `no_nodejs_compat_v2` が入ります。
