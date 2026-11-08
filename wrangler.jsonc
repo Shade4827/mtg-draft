@@ -20,14 +20,33 @@
   //   }
   // ]
   //
+  // database_id は本番の mtg-draft。プレビューも同じ DB を読む（検索は SELECT のみ）。
+  // remote は付けない。付けると vp run dev が本番 D1 を読む。
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "mtg-draft",
+      "database_id": "bf493649-f439-473d-9567-aabca7023477",
+      "migrations_dir": "migrations",
+    },
+  ],
   // Workers Builds の PR プレビューは、previews が無いと失敗することがある。
   // プレビューは本番設定を継承しない。本番ルート draft.shade4827.net は
   // ここに書かない。ルートと Cron はプレビューの対象にならない。
   //
   // 後からバインディングを足すとき、プレビュー側も別途書く:
   // - Durable Objects を env から読むなら previews.durable_objects.bindings。
-  //   クラスと migrations はトップレベルのまま。ctx.exports だけならこの空のままで、
-  //   プレビューごとに名前空間が分かれる。
+  //   クラスと migrations はトップレベルのまま。ctx.exports だけなら
+  //   previews に durable_objects を足さず、プレビューごとに名前空間が分かれる。
   // - vars、KV、D1、R2 などは継承されない。プレビュー用の資源を previews に足す。
-  "previews": {},
+  // D1 は継承されないので、同じ database_id をここに書く。
+  "previews": {
+    "d1_databases": [
+      {
+        "binding": "DB",
+        "database_name": "mtg-draft",
+        "database_id": "bf493649-f439-473d-9567-aabca7023477",
+      },
+    ],
+  },
 }

@@ -1,0 +1,48 @@
+# 毎月、または手動で Scryfall の All Cards を D1 へ取り込む。
+# Worker では実行しない。シークレット CLOUDFLARE_API_TOKEN と CLOUDFLARE_ACCOUNT_ID が必要。
+name: カードデータの取り込み
+
+on:
+  schedule:
+    # 毎月1日 18:00 UTC。Scryfall の日次バルク更新のあと。
+    - cron: "0 18 1 * *"
+  workflow_dispatch:
+
+concurrency:
+  group: import-cards
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - name: Vite+ を入れる
+        run: |
+          curl -fsSL https://vite.plus | bash
+          echo "$HOME/.local/share/vite-plus/bin" >> "$GITHUB_PATH"
+          echo "$HOME/.local/share/vite-plus/fallback-bin" >> "$GITHUB_PATH"
+
+      - name: 依存関係を入れる
+        run: vp install
+
+      - name: マイグレーションを適用する
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: vp exec wrangler d1 migrations apply mtg-draft --remote
+
+      - name: カードを取り込む
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: vp run import-cards -- --remote
