@@ -20,13 +20,13 @@ Vite+ は Vite 8 / Rolldown を Nuxt のバンドラとして使います。Nuxt
 
 ## 前提
 
-- Node.js 26（Active LTS、コードネーム Lithium）。2026-10-28 に LTS へ入っています。Nuxt 4.6 は `^22.22.3 || ^24.15.0 || >=26.0.0`、Vite+ 1.5 は `^22.18.0 || ^24.11.0 || >=26.0.0` を宣言していて、このリポジトリの開発と GitHub Actions は Node.js 26 を使います。
+- Node.js 26（Active LTS、コードネーム Lithium）。版の正はルートの `.node-version`（中身はメジャーの `26`）です。パッチは各ツールが 26 系の最新を取ります。`package.json` の `engines.node` は `>=26` で、26 未満を入れない下限です。GitHub Actions の `actions/setup-node` は `node-version-file: .node-version` でこのファイルを読みます。Vite+ は `.node-version`、`devEngines.runtime`、`engines.node`、`.nvmrc` の順に見るので、このリポジトリでは `.node-version` が先に当たります。`devEngines.runtime` は置かず、Node.js の取得は Vite+ と Actions に任せます。
 - pnpm 12.18.0。`package.json` の `packageManager` で固定しています。普段は `vp` がこの版を取得するので、pnpm を別に入れる必要はありません。
 - Vite+ の `vp` コマンド。プロジェクトの devDependency `vite-plus` がローカルの `vp` を提供します。グローバルに入れておくと、どのディレクトリからでも同じコマンド名で呼べます。依存関係の追加や削除も `vp add` と `vp remove` を使います。
 
 ## 環境構築
 
-1. Node.js 26 を入れます。
+1. Node.js 26 を入れます。Vite+ の管理モードなら、リポジトリで `vp env install` とすると `.node-version` の 26 系が入ります。
 2. リポジトリをクローンし、そのディレクトリへ移動します。
 
    ```bash
@@ -112,6 +112,7 @@ nuxt.config.ts       Nuxt / Nitro（cloudflare_module）
 vite.config.ts       Vite+ のフォーマット、リント、テスト。アプリのバンドラ設定ではない
 pnpm-workspace.yaml  pnpm の overrides と allowBuilds
 pnpm-lock.yaml       pnpm のロックファイル
+.node-version        Node.js の版。メジャーの 26。GitHub Actions と Vite+ が読む
 wrangler.jsonc       Worker 名、D1 バインディング、compatibility_date。main と assets は書かない
 AGENTS.md            エージェント向けの言語規則とコマンド
 .cursor/rules/       Cursor に常時適用する言語規則
