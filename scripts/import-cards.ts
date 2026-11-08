@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { Readable } from "node:stream";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { parse, type ParseError, printParseErrorCode } from "jsonc-parser";
 import { otherSlot, parseSlot, slotTables, type CardSlot } from "../shared/card-slots";
 import {
   CARD_CONTENT_VERSION,
@@ -24,6 +25,7 @@ const PAGE_SIZE = 500;
 interface CliArgs {
   remote: boolean;
   local: boolean;
+  plan: boolean;
   fixture?: string;
   persistTo?: string;
   scryfallUpdatedAt?: string;
@@ -54,6 +56,10 @@ if (isDirectRun) {
 
 async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2));
+  if (args.plan) {
+    await runPlan(args);
+    return;
+  }
   const client = await createClient(args);
   const loaded = await loadRecords(args);
   console.log(
@@ -96,12 +102,13 @@ async function main(): Promise<void> {
 }
 
 function parseArgs(argv: string[]): CliArgs {
-  const args: CliArgs = { remote: false, local: false };
+  const args: CliArgs = { remote: false, local: false, plan: false };
   for (let i = 0; i < argv.length; i++) {
     const token = argv[i];
     if (token === "--") continue;
     if (token === "--remote") args.remote = true;
     else if (token === "--local") args.local = true;
+    else if (token === "--plan") args.plan = true;
     else if (token === "--fixture") {
       const value = argv[++i];
       if (!value) throw new Error("--fixture にパスが必要です");
@@ -115,20 +122,42 @@ function parseArgs(argv: string[]): CliArgs {
       if (!value) throw new Error("--scryfall-updated-at に値が必要です");
       args.scryfallUpdatedAt = value;
     } else if (token === "--help" || token === "-h") {
-      console.log(`使い方: vp run import-cards -- --local|--remote [--fixture ファイル] [--persist-to ディレクトリ]
+      console.log(`使い方: vp run import-cards -- --local|--remote [--plan] [--fixture ファイル] [--persist-to ディレクトリ]
 
 --local   ローカルの D1（wrangler d1 --local）へ書く
 --remote  Cloudflare の D1 へ書く。CLOUDFLARE_API_TOKEN と CLOUDFLARE_ACCOUNT_ID が必要
+--plan    設定の確認と件数だけ出す。D1 にも Scryfall にも接続しない
 --fixture JSON 配列、JSONL、または gzip した JSONL。省略時は Scryfall の All Cards を取得する`);
       process.exit(0);
     } else {
       throw new Error(`不明な引数です: ${token ?? ""}`);
     }
   }
+  if (args.plan && !args.local && !args.remote) args.remote = true;
   if (args.remote === args.local) {
     throw new Error("--local か --remote のどちらか一方を指定してください");
   }
   return args;
+}
+
+async function runPlan(args: CliArgs): Promise<void> {
+  if (args.remote) {
+    const databaseId = readDatabaseId(await readFile(join(ROOT, "wrangler.jsonc"), "utf8"));
+    if (databaseId === PLACEHOLDER_DATABASE_ID) {
+      throw new Error(
+        "wrangler.jsonc の database_id がプレースホルダのままです。wrangler d1 create の値を貼ってください",
+      );
+    }
+    console.log(`database_id ${databaseId}`);
+  } else {
+    console.log("ローカル D1 に書く予定です。");
+  }
+  if (!args.fixture) {
+    console.log("カードファイルは取得しません。書き込みません。");
+    return;
+  }
+  const loaded = await loadRecords(args);
+  console.log(`マージ後 ${loaded.records.length} 件。書き込みません。`);
 }
 
 async function createClient(args: CliArgs): Promise<D1Client> {
@@ -140,21 +169,29 @@ async function createClient(args: CliArgs): Promise<D1Client> {
       resolve(args.persistTo ?? join(ROOT, ".wrangler", "state")),
     );
   }
-  const token = process.env.CLOUDFLARE_API_TOKEN;
-  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
+  const target = remoteTarget(process.env, await readFile(join(ROOT, "wrangler.jsonc"), "utf8"));
+  return new RemoteD1(target.accountId, target.databaseId, target.token);
+}
+
+export function remoteTarget(
+  env: { CLOUDFLARE_API_TOKEN?: string; CLOUDFLARE_ACCOUNT_ID?: string },
+  wranglerText: string,
+): { token: string; accountId: string; databaseId: string } {
+  const token = env.CLOUDFLARE_API_TOKEN;
+  const accountId = env.CLOUDFLARE_ACCOUNT_ID;
   if (!token) throw new Error("CLOUDFLARE_API_TOKEN がありません");
   if (!accountId) throw new Error("CLOUDFLARE_ACCOUNT_ID がありません");
-  const databaseId = readDatabaseId(await readFile(join(ROOT, "wrangler.jsonc"), "utf8"));
+  const databaseId = readDatabaseId(wranglerText);
   if (databaseId === PLACEHOLDER_DATABASE_ID) {
     throw new Error(
       "wrangler.jsonc の database_id がプレースホルダのままです。wrangler d1 create の値を貼ってください",
     );
   }
-  return new RemoteD1(accountId, databaseId, token);
+  return { token, accountId, databaseId };
 }
 
 export function readDatabaseId(wranglerText: string): string {
-  const parsed = JSON.parse(stripJsonc(wranglerText)) as {
+  const parsed = parseJsonc(wranglerText) as {
     d1_databases?: { database_id?: string }[];
     previews?: { d1_databases?: { database_id?: string }[] };
   };
@@ -232,9 +269,13 @@ async function downloadAllCards(add: (value: unknown) => void): Promise<string> 
   return updatedAt;
 }
 
-async function scryfallFetch(url: string, accept: string): Promise<Response> {
+export async function scryfallFetch(
+  url: string,
+  accept: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<Response> {
   const headers = { "User-Agent": USER_AGENT, Accept: accept };
-  const first = await fetch(url, { headers, signal: AbortSignal.timeout(30 * 60 * 1000) });
+  const first = await fetchImpl(url, { headers, signal: AbortSignal.timeout(30 * 60 * 1000) });
   if (first.ok) return first;
   if (first.status !== 429 && first.status < 500) {
     throw new Error(`Scryfall が ${first.status} を返しました: ${url}`);
@@ -242,7 +283,7 @@ async function scryfallFetch(url: string, accept: string): Promise<Response> {
   const retryAfter = Number(first.headers.get("retry-after"));
   const waitMs = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : 2000;
   await new Promise((resolvePromise) => setTimeout(resolvePromise, waitMs));
-  const second = await fetch(url, { headers, signal: AbortSignal.timeout(30 * 60 * 1000) });
+  const second = await fetchImpl(url, { headers, signal: AbortSignal.timeout(30 * 60 * 1000) });
   if (!second.ok) throw new Error(`Scryfall が ${second.status} を返しました: ${url}`);
   return second;
 }
@@ -543,6 +584,15 @@ function stringField(value: unknown): string | null {
   return typeof value === "string" ? value : null;
 }
 
-function stripJsonc(text: string): string {
-  return text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+function parseJsonc(text: string): unknown {
+  // wrangler.jsonc はコメントと末尾カンマを含む。JSON.parse では落ちる。
+  const errors: ParseError[] = [];
+  const value: unknown = parse(text, errors, { allowTrailingComma: true });
+  if (errors.length > 0) {
+    const detail = errors
+      .map((error) => `${printParseErrorCode(error.error)} @${error.offset}`)
+      .join("; ");
+    throw new Error(`wrangler.jsonc を解釈できません: ${detail}`);
+  }
+  return value;
 }
