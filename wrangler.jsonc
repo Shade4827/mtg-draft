@@ -1,0 +1,22 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "mtg-draft",
+  // Keep this at or after 2026-08-04 so nodejs compatibility is on by default.
+  // Nitro also sets no_nodejs_compat_v2 in the generated deploy config.
+  "compatibility_date": "2026-11-08",
+  "observability": {
+    "enabled": true,
+  },
+  // Do not set "main" or "assets" here. `nuxt build` writes them into
+  // .output/server/wrangler.json (preset: cloudflare_module).
+  //
+  // Custom domain: add draft.shade4827.net on the Cloudflare dashboard
+  // (Workers → mtg-draft → Domains & Routes). After the route exists you
+  // can declare it here instead of only in the dashboard:
+  // "routes": [
+  //   {
+  //     "pattern": "draft.shade4827.net",
+  //     "custom_domain": true
+  //   }
+  // ]
+}
