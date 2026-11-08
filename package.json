@@ -9,6 +9,7 @@
     "preview": "nuxt build && wrangler dev --config .output/server/wrangler.json",
     "deploy": "nuxt build && wrangler deploy --config .output/server/wrangler.json",
     "cf-typegen": "wrangler types",
+    "import-cards": "vpx scripts/import-cards.ts",
     "lint": "vp lint",
     "fmt": "vp fmt",
     "check": "vp check",

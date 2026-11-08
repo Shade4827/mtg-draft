@@ -1,0 +1,361 @@
+[
+  {
+    "id": "bolt-lea",
+    "oracle_id": "oracle-bolt",
+    "name": "Lightning Bolt",
+    "lang": "en",
+    "released_at": "1993-08-05",
+    "layout": "normal",
+    "mana_cost": "{R}",
+    "type_line": "Instant",
+    "colors": ["R"],
+    "rarity": "common",
+    "set": "lea",
+    "set_name": "Limited Edition Alpha",
+    "digital": false,
+    "games": ["paper"],
+    "image_uris": {
+      "small": "https://cards.scryfall.io/small/lea.jpg",
+      "normal": "https://cards.scryfall.io/normal/lea.jpg"
+    }
+  },
+  {
+    "id": "bolt-clu",
+    "oracle_id": "oracle-bolt",
+    "name": "Lightning Bolt",
+    "lang": "en",
+    "released_at": "2024-02-23",
+    "layout": "normal",
+    "mana_cost": "{R}",
+    "type_line": "Instant",
+    "colors": ["R"],
+    "rarity": "uncommon",
+    "set": "clu",
+    "set_name": "Ravnica: Clue Edition",
+    "digital": false,
+    "games": ["paper", "mtgo"],
+    "image_uris": {
+      "small": "https://cards.scryfall.io/small/clu.jpg",
+      "normal": "https://cards.scryfall.io/normal/clu.jpg"
+    }
+  },
+  {
+    "id": "bolt-ja-old",
+    "oracle_id": "oracle-bolt",
+    "name": "Lightning Bolt",
+    "printed_name": "落雷",
+    "lang": "ja",
+    "released_at": "1999-01-01",
+    "layout": "normal",
+    "mana_cost": "{R}",
+    "type_line": "インスタント",
+    "colors": ["R"],
+    "rarity": "common",
+    "set": "psv",
+    "set_name": "ポータル三国志",
+    "digital": false,
+    "games": ["paper"]
+  },
+  {
+    "id": "bolt-ja-new",
+    "oracle_id": "oracle-bolt",
+    "name": "Lightning Bolt",
+    "printed_name": "稲妻",
+    "lang": "ja",
+    "released_at": "2010-07-16",
+    "layout": "normal",
+    "mana_cost": "{R}",
+    "type_line": "インスタント",
+    "colors": ["R"],
+    "rarity": "common",
+    "set": "m11",
+    "set_name": "基本セット2011",
+    "digital": false,
+    "games": ["paper"]
+  },
+  {
+    "id": "bolt-digital",
+    "oracle_id": "oracle-bolt",
+    "name": "Lightning Bolt",
+    "lang": "en",
+    "released_at": "2025-01-01",
+    "layout": "normal",
+    "mana_cost": "{R}",
+    "type_line": "Instant",
+    "colors": ["R"],
+    "rarity": "mythic",
+    "set": "y25",
+    "set_name": "Alchemy",
+    "digital": true,
+    "games": ["arena"],
+    "image_uris": {
+      "small": "https://cards.scryfall.io/small/digital.jpg",
+      "normal": "https://cards.scryfall.io/normal/digital.jpg"
+    }
+  },
+  {
+    "id": "token-goblin",
+    "name": "Goblin",
+    "lang": "en",
+    "released_at": "2024-01-01",
+    "layout": "token",
+    "type_line": "Token Creature — Goblin",
+    "colors": ["R"],
+    "rarity": "common",
+    "set": "tkn",
+    "set_name": "Tokens",
+    "digital": false,
+    "games": ["paper"]
+  },
+  {
+    "id": "art-forest",
+    "oracle_id": "oracle-art",
+    "name": "Forest",
+    "lang": "en",
+    "released_at": "2021-04-23",
+    "layout": "art_series",
+    "type_line": "Card",
+    "colors": [],
+    "rarity": "common",
+    "set": "astx",
+    "set_name": "Strixhaven Art Series",
+    "digital": false,
+    "games": ["paper"]
+  },
+  {
+    "id": "plane-1",
+    "oracle_id": "oracle-plane",
+    "name": "Tazeem",
+    "lang": "en",
+    "released_at": "2009-09-04",
+    "layout": "planar",
+    "type_line": "Plane — Zendikar",
+    "colors": [],
+    "rarity": "common",
+    "set": "ohop",
+    "set_name": "Planechase Planes",
+    "digital": false,
+    "games": ["paper"]
+  },
+  {
+    "id": "arena-only",
+    "oracle_id": "oracle-arena",
+    "name": "Arena Only",
+    "lang": "en",
+    "released_at": "2024-01-01",
+    "layout": "normal",
+    "mana_cost": "{U}",
+    "type_line": "Instant",
+    "colors": ["U"],
+    "rarity": "rare",
+    "set": "y24",
+    "set_name": "Alchemy",
+    "digital": false,
+    "games": ["arena"]
+  },
+  {
+    "id": "delver-en",
+    "oracle_id": "oracle-delver",
+    "name": "Delver of Secrets // Insectile Aberration",
+    "lang": "en",
+    "released_at": "2011-09-30",
+    "layout": "transform",
+    "mana_cost": "",
+    "type_line": "Creature — Human Wizard // Creature — Human Insect",
+    "colors": ["U"],
+    "rarity": "common",
+    "set": "isd",
+    "set_name": "Innistrad",
+    "digital": false,
+    "games": ["paper"],
+    "card_faces": [
+      {
+        "name": "Delver of Secrets",
+        "mana_cost": "{U}",
+        "type_line": "Creature — Human Wizard",
+        "image_uris": {
+          "small": "https://cards.scryfall.io/small/front/delver.jpg",
+          "normal": "https://cards.scryfall.io/normal/front/delver.jpg"
+        }
+      },
+      {
+        "name": "Insectile Aberration",
+        "type_line": "Creature — Human Insect",
+        "image_uris": {
+          "small": "https://cards.scryfall.io/small/back/delver.jpg",
+          "normal": "https://cards.scryfall.io/normal/back/delver.jpg"
+        }
+      }
+    ]
+  },
+  {
+    "id": "delver-ja",
+    "oracle_id": "oracle-delver",
+    "name": "Delver of Secrets // Insectile Aberration",
+    "printed_name": "秘密を掘り下げる者 // 昆虫の変異体",
+    "lang": "ja",
+    "released_at": "2011-01-01",
+    "layout": "transform",
+    "type_line": "クリーチャー — 人間・ウィザード // クリーチャー — 人間・昆虫",
+    "colors": ["U"],
+    "rarity": "common",
+    "set": "m13",
+    "set_name": "基本セット2013",
+    "digital": false,
+    "games": ["paper"],
+    "card_faces": [
+      { "name": "Delver of Secrets", "printed_name": "秘密を掘り下げる者" },
+      { "name": "Insectile Aberration", "printed_name": "昆虫の変異体" }
+    ]
+  },
+  {
+    "id": "gg-a",
+    "oracle_id": "oracle-growth",
+    "name": "Giant Growth",
+    "lang": "en",
+    "released_at": "2010-07-16",
+    "layout": "normal",
+    "mana_cost": "{G}",
+    "type_line": "Instant",
+    "colors": ["G"],
+    "rarity": "common",
+    "set": "m11",
+    "set_name": "Magic 2011",
+    "digital": false,
+    "games": ["paper"],
+    "image_uris": {
+      "small": "https://cards.scryfall.io/small/m11.jpg",
+      "normal": "https://cards.scryfall.io/normal/m11.jpg"
+    }
+  },
+  {
+    "id": "gg-b",
+    "oracle_id": "oracle-growth",
+    "name": "Giant Growth",
+    "lang": "en",
+    "released_at": "2010-07-16",
+    "layout": "normal",
+    "mana_cost": "{G}",
+    "type_line": "Instant",
+    "colors": ["G"],
+    "rarity": "common",
+    "set": "m11b",
+    "set_name": "Magic 2011 Promos",
+    "digital": false,
+    "games": ["paper"],
+    "image_uris": {
+      "small": "https://cards.scryfall.io/small/promo.jpg",
+      "normal": "https://cards.scryfall.io/normal/promo.jpg"
+    }
+  },
+  {
+    "id": "opt-ja",
+    "oracle_id": "oracle-opt",
+    "name": "Opt",
+    "printed_name": "選択",
+    "lang": "ja",
+    "released_at": "2020-01-01",
+    "layout": "normal",
+    "mana_cost": "{U}",
+    "type_line": "インスタント",
+    "colors": ["U"],
+    "rarity": "common",
+    "set": "ja1",
+    "set_name": "日本語版",
+    "digital": false,
+    "games": ["paper"],
+    "image_uris": {
+      "small": "https://cards.scryfall.io/small/ja.jpg",
+      "normal": "https://cards.scryfall.io/normal/ja.jpg"
+    }
+  },
+  {
+    "id": "opt-en",
+    "oracle_id": "oracle-opt",
+    "name": "Opt",
+    "lang": "en",
+    "released_at": "2020-01-01",
+    "layout": "normal",
+    "mana_cost": "{U}",
+    "type_line": "Instant",
+    "colors": ["U"],
+    "rarity": "common",
+    "set": "en1",
+    "set_name": "English Printing",
+    "digital": false,
+    "games": ["paper"],
+    "image_uris": {
+      "small": "https://cards.scryfall.io/small/en.jpg",
+      "normal": "https://cards.scryfall.io/normal/en.jpg"
+    }
+  },
+  {
+    "id": "rev-1",
+    "name": "Ratchet, Field Medic // Ratchet, Rescue Racer",
+    "lang": "en",
+    "released_at": "2022-11-18",
+    "layout": "reversible_card",
+    "type_line": "Legendary Artifact Creature — Robot // Legendary Artifact — Vehicle",
+    "colors": ["W"],
+    "rarity": "rare",
+    "set": "bot",
+    "set_name": "Transformers",
+    "digital": false,
+    "games": ["paper"],
+    "card_faces": [
+      {
+        "name": "Ratchet, Field Medic",
+        "oracle_id": "oracle-ratchet",
+        "mana_cost": "{2}{W}",
+        "image_uris": {
+          "small": "https://cards.scryfall.io/small/front/ratchet.jpg",
+          "normal": "https://cards.scryfall.io/normal/front/ratchet.jpg"
+        }
+      },
+      {
+        "name": "Ratchet, Rescue Racer",
+        "oracle_id": "oracle-ratchet-back",
+        "image_uris": {
+          "small": "https://cards.scryfall.io/small/back/ratchet.jpg",
+          "normal": "https://cards.scryfall.io/normal/back/ratchet.jpg"
+        }
+      }
+    ]
+  },
+  {
+    "id": "island-en",
+    "oracle_id": "oracle-island",
+    "name": "Island",
+    "lang": "en",
+    "released_at": "1993-08-05",
+    "layout": "normal",
+    "type_line": "Basic Land — Island",
+    "colors": [],
+    "rarity": "common",
+    "set": "lea",
+    "set_name": "Limited Edition Alpha",
+    "digital": false,
+    "games": ["paper"],
+    "image_uris": {
+      "small": "https://cards.scryfall.io/small/island.jpg",
+      "normal": "https://cards.scryfall.io/normal/island.jpg"
+    }
+  },
+  {
+    "id": "bolas-ja",
+    "oracle_id": "oracle-bolas",
+    "name": "Nicol Bolas",
+    "printed_name": "ニコル・ボーラス",
+    "lang": "ja",
+    "released_at": "1993-12-17",
+    "layout": "normal",
+    "mana_cost": "{2}{U}{U}{B}{B}{R}{R}",
+    "type_line": "伝説のクリーチャー — エルダー・ドラゴン",
+    "colors": ["U", "B", "R"],
+    "rarity": "rare",
+    "set": "leb",
+    "set_name": "リミテッドエディション",
+    "digital": false,
+    "games": ["paper"]
+  }
+]
