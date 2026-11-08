@@ -153,7 +153,7 @@ AGENTS.md            エージェント向けの言語規則とコマンド
    vp exec wrangler d1 create mtg-draft
    ```
 
-2. 表示された `database_id` を `wrangler.jsonc` の `d1_databases` と `previews.d1_databases` の両方に貼ります。いま入っている `00000000-0000-0000-0000-000000000000` はプレースホルダです。プレビューも同じ本番 DB を読みます。検索ルートは `SELECT` だけです。
+2. `database_id` は `wrangler.jsonc` の `d1_databases` と `previews.d1_databases` の両方に入っています。バインディング名は `DB` です。プレビューも同じ本番 DB を読みます。検索ルートは `SELECT` だけです。`remote` は付けていません。付けると `vp run dev` が本番 D1 を読みます。データベースを作り直したときは、両方の id を新しい値に揃えます。
 
 3. マイグレーションを本番に適用します。
 
