@@ -1,0 +1,16 @@
+# Vite+ のバンドラに揃える。版は vite-plus 1.5.0 と、そこに含まれる Vitest に合わせる。
+overrides:
+  vite@*: npm:@voidzero-dev/vite-plus-core@1.5.0
+  vitest@*: 5.1.0
+
+# 依存パッケージの install script は、ここに書いたものだけ実行する。
+# esbuild はバンドル、workerd は Wrangler のローカル実行に必要。
+allowBuilds:
+  esbuild: true
+  workerd: true
+
+# @voidzero-dev/vite-plus-core の version は 1.5.0 だが、中身は Vite 8。
+# peer が求める範囲と番号がずれるので、この版だけ追加で許す。
+peerDependencyRules:
+  allowedVersions:
+    vite: 1.5.0

@@ -25,18 +25,5 @@
     "vite-plus": "1.5.0",
     "wrangler": "^4.158.0"
   },
-  "overrides": {
-    "vite": "npm:@voidzero-dev/vite-plus-core@1.5.0"
-  },
-  "devEngines": {
-    "packageManager": {
-      "name": "npm",
-      "version": "12.2.2",
-      "onFail": "download"
-    }
-  },
-  "allowScripts": {
-    "esbuild": true,
-    "workerd": true
-  }
+  "packageManager": "pnpm@12.18.0"
 }

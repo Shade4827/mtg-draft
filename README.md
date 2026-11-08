@@ -14,15 +14,15 @@
 | ツールチェーン       | [Vite+](https://viteplus.dev)（`vite-plus` / `vp`）。作成、依存関係のインストール、フォーマット、リント、型チェック、ユニットテスト |
 | サーバ               | Nitro `cloudflare_module`（Cloudflare Workers）                                                                                     |
 | デプロイ設定         | Wrangler（`wrangler.jsonc`）。Worker 名は `mtg-draft`                                                                               |
-| パッケージマネージャ | npm 12.2.2（`package.json` の `devEngines`。`vp install` が必要なら取得する）                                                       |
+| パッケージマネージャ | pnpm 12.18.0（`packageManager` で固定）。操作は Vite+ の `vp` に任せる                                                              |
 
-Vite+ は Vite 8 / Rolldown を Nuxt のバンドラとして使います。Nuxt 4.6 の `@nuxt/vite-builder` は Vite 8 を要求し、`vp create` が `overrides.vite` に `@voidzero-dev/vite-plus-core` を入れます。ビルドログには `Vite 8.x via Vite+` と出ます。
+Vite+ は Vite 8 / Rolldown を Nuxt のバンドラとして使います。Nuxt 4.6 の `@nuxt/vite-builder` は Vite 8 を要求します。`pnpm-workspace.yaml` の `overrides` で `vite` を `@voidzero-dev/vite-plus-core@1.5.0` に、`vitest` を Vite+ 同梱の 5.1.0 に揃えます。ビルドログには `Vite 8.x via Vite+` と出ます。
 
 ## 前提
 
 - Node.js 22.18 以上。Vite+ に含まれる Vitest 5 は `^22.18.0 || ^24.11.0 || >=26.0.0` を要求します。22 または 24 の偶数版を使います。
-- npm 12.2.2。`package.json` の `devEngines.packageManager` で固定しています。
-- Vite+ の `vp` コマンド。プロジェクトの devDependency `vite-plus` がローカルの `vp` を提供します。グローバルに入れておくと、どのディレクトリからでも同じコマンド名で呼べます。
+- pnpm 12.18.0。`package.json` の `packageManager` で固定しています。普段は `vp` がこの版を取得するので、pnpm を別に入れる必要はありません。
+- Vite+ の `vp` コマンド。プロジェクトの devDependency `vite-plus` がローカルの `vp` を提供します。グローバルに入れておくと、どのディレクトリからでも同じコマンド名で呼べます。依存関係の追加や削除も `vp add` と `vp remove` を使います。
 
 ## 環境構築
 
@@ -48,9 +48,9 @@ Vite+ は Vite 8 / Rolldown を Nuxt のバンドラとして使います。Nuxt
    vp install
    ```
 
-   `vp install` は、いまの npm が 12.2.2 でなければその版を取得してからインストールします。npm 11 で直接 `npm install` すると、版の不一致で止まります。
+   `vp install` は下で pnpm 12.18.0 を使います。ロックファイルは `pnpm-lock.yaml` です。
 
-5. `postinstall` で `nuxt prepare` が走り、`.nuxt` の型が生成されます。npm 12 では依存パッケージの install script が既定で止まります。`esbuild` と `workerd`（Wrangler のローカル実行に必要）は `allowScripts` で許可してあります。
+5. `postinstall` で `nuxt prepare` が走り、`.nuxt` の型が生成されます。pnpm は依存パッケージの install script を既定で実行しません。`esbuild` と `workerd`（Wrangler のローカル実行に必要）は `pnpm-workspace.yaml` の `allowBuilds` で許可してあります。
 
 6. 開発サーバを起動します。
 
@@ -64,20 +64,22 @@ Vite+ は Vite 8 / Rolldown を Nuxt のバンドラとして使います。Nuxt
 
 `vp dev` と `vp build` は **Vite 本体**の開発サーバと本番ビルドです。Nuxt アプリの起動や Workers 向けビルドにはなりません。開発とビルドは、必ず `vp run dev` と `vp run build` を使います。中身は `nuxt dev` と `nuxt build` です。
 
-| やりたいこと                         | コマンド         |
-| ------------------------------------ | ---------------- |
-| 依存関係のインストール               | `vp install`     |
-| 開発サーバ                           | `vp run dev`     |
-| Workers 向け本番ビルド               | `vp run build`   |
-| ビルド結果を Wrangler でローカル確認 | `vp run preview` |
-| フォーマット + リント + 型チェック   | `vp check`       |
-| リントのみ                           | `vp lint`        |
-| フォーマットのみ                     | `vp fmt`         |
-| ユニットテスト（Vitest）             | `vp test`        |
-| フォーマットとリントの自動修正       | `vp check --fix` |
-| デプロイ                             | `vp run deploy`  |
+| やりたいこと                         | コマンド               |
+| ------------------------------------ | ---------------------- |
+| 依存関係のインストール               | `vp install`           |
+| 開発サーバ                           | `vp run dev`           |
+| Workers 向け本番ビルド               | `vp run build`         |
+| ビルド結果を Wrangler でローカル確認 | `vp run preview`       |
+| フォーマット + リント + 型チェック   | `vp check`             |
+| リントのみ                           | `vp lint`              |
+| フォーマットのみ                     | `vp fmt`               |
+| ユニットテスト（Vitest）             | `vp test`              |
+| フォーマットとリントの自動修正       | `vp check --fix`       |
+| デプロイ                             | `vp run deploy`        |
+| 依存パッケージの追加                 | `vp add` / `vp add -D` |
+| 依存パッケージの削除                 | `vp remove`            |
 
-`vp` が PATH に無いときは `npx vp <command>` でも同じです。
+`vp` が PATH に無いときは、上のグローバル CLI を入れるか、インストール後の `./node_modules/.bin/vp` を使います。パッケージの操作に pnpm を直接呼ぶ必要はありません。Vite+ が下で pnpm を実行します。
 
 開発中の疎通確認:
 
@@ -103,6 +105,8 @@ tests/               Vitest のユニットテスト
 public/              そのまま配信する静的ファイル
 nuxt.config.ts       Nuxt / Nitro（cloudflare_module）
 vite.config.ts       Vite+ のフォーマット、リント、テスト。アプリのバンドラ設定ではない
+pnpm-workspace.yaml  pnpm の overrides と allowBuilds
+pnpm-lock.yaml       pnpm のロックファイル
 wrangler.jsonc       Worker 名と compatibility_date。main と assets は書かない
 AGENTS.md            エージェント向けの言語規則とコマンド
 .cursor/rules/       Cursor に常時適用する言語規則
@@ -117,7 +121,7 @@ AGENTS.md            エージェント向けの言語規則とコマンド
 1. Cloudflare にログインします。
 
    ```bash
-   npx wrangler login
+   vp exec wrangler login
    ```
 
    API トークンで行う場合は、Wrangler の案内に従います。トークンの値はシェルの履歴やリポジトリに残さないでください。
