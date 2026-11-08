@@ -167,7 +167,7 @@ AGENTS.md            エージェント向けの言語規則とコマンド
    vp run import-cards -- --remote
    ```
 
-   `CLOUDFLARE_API_TOKEN` と `CLOUDFLARE_ACCOUNT_ID` が環境に必要です。トークンの権限は下の「定期更新」です。
+   `CLOUDFLARE_API_TOKEN` と `CLOUDFLARE_ACCOUNT_ID` が環境に必要です。トークンの権限は下の「定期更新」です。設定だけ確認するときは `vp run import-cards -- --plan --remote` です。D1 にも Scryfall にも接続しません。
 
 ローカルで画面を試すときは、小さなフィクスチャで足ります。
 

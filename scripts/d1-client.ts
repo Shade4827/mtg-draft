@@ -41,11 +41,12 @@ export class RemoteD1 implements D1Client {
     private readonly accountId: string,
     private readonly databaseId: string,
     private readonly token: string,
+    private readonly fetchImpl: typeof fetch = fetch,
   ) {}
 
   async batch(statements: D1Statement[]): Promise<D1Rows[]> {
     if (statements.length === 0) return [];
-    const response = await fetch(
+    const response = await this.fetchImpl(
       `https://api.cloudflare.com/client/v4/accounts/${this.accountId}/d1/database/${this.databaseId}/query`,
       {
         method: "POST",
