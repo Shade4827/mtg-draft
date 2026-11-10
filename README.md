@@ -4,7 +4,7 @@
 
 公開先は Cloudflare Workers 上の [draft.shade4827.net](https://draft.shade4827.net) です。個人サイト [shade4827.net](https://github.com/Shade4827/shade4827.net) とは別の Worker にします。
 
-いま入っているのは **ステップ 1（基盤）** と **ステップ 2（カード検索）** です。トップページでカード名を検索でき、疎通確認用の `GET /api/health` もあります。Durable Objects とドラフト進行はまだ実装していません。
+いま入っているのは **ステップ 1（基盤）** と **ステップ 2（カード検索）** です。トップページでカード名を検索でき、疎通確認用の `GET /api/health` もあります。Durable Objects とドラフト進行はまだ実装していません。ルームとドラフトの仕様草案は [docs/draft-room.md](docs/draft-room.md) です。レビューで確定するまで作りません。
 
 ## 技術スタック
 
@@ -99,6 +99,7 @@ curl -s http://localhost:3000/api/health
 ## ディレクトリ
 
 ```
+docs/                仕様草案。実装ではない
 app/                 Nuxt の UI。app.vue と pages/
 server/api/          Nitro のサーバールート。health とカード検索
 server/utils/        D1 へアクセスするサーバ専用の関数
@@ -239,7 +240,7 @@ vp run dev
 
 1. **基盤**。Nuxt、TypeScript、Vite+、Cloudflare Workers 向けの Nitro 設定、トップページ。
 2. **Scryfall Bulk Data によるカード検索。** 実装済み。ライブ API は取り込まず、All Cards を D1 に載せて検索する。詳細は「カード検索」。
-3. **Durable Objects のルームとピック / パス同期。** 1 ルーム = 1 つの状態機械。Workers 上の素の WebSocket では卓全体へ配れない。
+3. **Durable Objects のルームとピック / パス同期。** 未実装。仕様草案は [docs/draft-room.md](docs/draft-room.md)。1 ルーム = 1 つの状態機械。Workers 上の素の WebSocket では卓全体へ配れない。レビューで確定するまで作らない。
 4. **SQLite への永続化と Hibernation。** メモリだけの状態にはしない。アイドル中は Duration が積み上がらないようにする。
 5. **UI の仕上げ。** カードグリッド、タイマー、座席など。
 
