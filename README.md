@@ -4,7 +4,7 @@
 
 公開先は Cloudflare Workers 上の [draft.shade4827.net](https://draft.shade4827.net) です。個人サイト [shade4827.net](https://github.com/Shade4827/shade4827.net) とは別の Worker にします。
 
-いま入っているのは **ステップ 1（基盤）** と **ステップ 2（カード検索）** です。トップページでカード名を検索でき、疎通確認用の `GET /api/health` もあります。Durable Objects とドラフト進行はまだ実装していません。ルームとドラフトの仕様草案は [docs/draft-room.md](docs/draft-room.md) です。レビューで確定するまで作りません。
+いま入っているのは **ステップ 1（基盤）**、**ステップ 2（カード検索）**、それにルームの作成・参加・席順・再接続です。トップページでカード名を検索でき、ルームを作れます。疎通確認用の `GET /api/health` もあります。ピックとパスの進行はまだ実装していません。仕様は [docs/draft-room.md](docs/draft-room.md) です。
 
 ## 技術スタック
 
@@ -90,20 +90,39 @@ curl -s http://localhost:3000/api/health
 
 `{"ok":true,"service":"MTG Draft"}` が返ります。
 
+## ルームをローカルで試す
+
+ルームは SQLite を持つ Durable Object です。`vp run dev` が使う Wrangler の `getPlatformProxy` は、同じ Worker 内の Durable Object を実行しません。カード検索の画面確認は `vp run dev` のままでよく、ルームの作成と WebSocket はビルド後の Worker で確認します。本番の D1 やリモートの Durable Object には繋ぎません。`--remote` は付けません。
+
+```bash
+vp run build
+vp exec wrangler dev --config .output/server/wrangler.json
+```
+
+`vp run preview` は、この2つを続けて実行します。2回目以降で成果物が新しければ、`wrangler dev` だけでも足ります。既定の URL は `http://localhost:8787` です。状態は `.wrangler/` に残ります。カード検索用のローカル D1 をまだ作っていないと、トップにデータベースへ接続できない旨が出ます。ルームの作成には影響しません。
+
+1. ブラウザでトップを開き、表示名を入れてルームを作ります。
+2. 表示された URL を、別のブラウザかプライベートウィンドウで開きます。表示名を入れて参加します。4人揃うまで開始ボタンは押せません。
+3. 開始前に、ホストが他の参加者を追い出せます。開始すると席順が決まり、追い出しと新しい参加はできなくなります。
+4. 参加したウィンドウを再読み込みします。同じブラウザなら、保存した ID で戻ります。`.wrangler/` を消すと卓の状態も消え、最初からやり直します。
+
+ピックとパスの画面は、まだありません。
+
 本番ビルドの成果物は `.output/` です。`main` と静的アセットのパスは Nitro が `.output/server/wrangler.json` に書きます。ルートの `wrangler.jsonc` には `main` と `assets` を置かないでください。ルートのファイルだけを渡すと Worker の入口が見つかりません。`preview` と `deploy` は、ビルド後に `--config .output/server/wrangler.json` を付けて Wrangler を起動します。
 
-ローカルで Workers ランタイムを使う場合は `vp run preview` です。ビルドから入るので、画面の確認は `vp run dev` の方が短いです。
+ローカルで Workers ランタイムを使う場合は `vp run preview` です。カード検索だけなら `vp run dev` の方が短いです。ルームは上の手順です。
 
 リントとフォーマットの設定は `vite.config.ts` にあります。フォーマットは Oxfmt、リントと型チェックは Oxlint（tsgolint）、テストは Vitest です。
 
 ## ディレクトリ
 
 ```
-docs/                仕様草案。実装ではない
-app/                 Nuxt の UI。app.vue と pages/
-server/api/          Nitro のサーバールート。health とカード検索
-server/utils/        D1 へアクセスするサーバ専用の関数
-shared/              クライアントとサーバで共有するコード（正規化、マージ、検索 SQL）
+docs/                ルームとドラフトの仕様
+app/                 Nuxt の UI。トップページとルーム
+server/api/          Nitro のサーバールート。health、カード検索、ルーム作成
+server/utils/        D1 と Durable Object へアクセスするサーバ専用の関数
+worker/              Durable Object の DraftRoom と、本番ビルドの Worker 入口
+shared/              クライアントとサーバで共有するコード（正規化、マージ、検索 SQL、ルーム規則）
 scripts/             Worker の外で動くカード取り込み
 migrations/          D1 のマイグレーション
 tests/               Vitest のユニットテストと、ローカル D1 への取り込みテスト
@@ -114,7 +133,7 @@ vite.config.ts       Vite+ のフォーマット、リント、テスト。ア�
 pnpm-workspace.yaml  pnpm の overrides と allowBuilds
 pnpm-lock.yaml       pnpm のロックファイル
 .node-version        Node.js の版。メジャーの 26。GitHub Actions と Vite+ が読む
-wrangler.jsonc       Worker 名、D1 バインディング、compatibility_date。main と assets は書かない
+wrangler.jsonc       Worker 名、D1、Durable Object のバインディング、compatibility_date。main と assets は書かない
 AGENTS.md            エージェント向けの言語規則とコマンド
 .cursor/rules/       Cursor に常時適用する言語規則
 ```
@@ -227,21 +246,21 @@ vp run dev
 
 3. カスタムドメイン `draft.shade4827.net` を、Cloudflare ダッシュボードでこの Worker に付けます（Workers → `mtg-draft` → ドメインとルート）。`wrangler.jsonc` の `routes` はコメントのままです。ダッシュボードでルートを作ったあと、コメントを外して宣言することもできます。
 
-プルリクエストのプレビュー（Workers Builds の Preview URL）には `wrangler.jsonc` の `previews` が必要です。D1 は本番と同じ `database_id` を読んでいます。本番ルート `draft.shade4827.net` はプレビューに付きません。Durable Objects を `env` から読むようになったら、プレビュー用のバインディングも `previews` に足します。
+プルリクエストのプレビュー（Workers Builds の Preview URL）には `wrangler.jsonc` の `previews` が必要です。D1 は本番と同じ `database_id` を読んでいます。Durable Object のバインディング `ROOMS` は、本番と `previews.durable_objects.bindings` の両方にあります。クラスと migrations はトップレベルです。本番ルート `draft.shade4827.net` はプレビューに付きません。
 
 補足:
 
 - `compatibility_date` は `2026-11-08` です。`2026-08-04` 以降は `nodejs_compat` が既定で有効なので、フラグは足していません。Nitro が生成する設定には `no_nodejs_compat_v2` が入ります。
 - nitropack 2.12 以降は開発時の Cloudflare エミュレーションを内蔵しています。`nitro-cloudflare-dev` は入れないでください。
-- D1 バインディング `DB` は `event.context.cloudflare.env.DB` で読みます。検索ルートは `SELECT` だけを実行します。
+- D1 バインディング `DB` は `event.context.cloudflare.env.DB` で読みます。検索ルートは `SELECT` だけを実行します。ルームのバインディング `ROOMS` は `event.context.cloudflare.env.ROOMS` で読みます。卓の状態は D1 には書きません。
 - 秘密値は `.dev.vars`（gitignore 済み）に置き、`vp run cf-typegen`（`wrangler types`）で型を更新します。
 
 ## ロードマップ
 
 1. **基盤**。Nuxt、TypeScript、Vite+、Cloudflare Workers 向けの Nitro 設定、トップページ。
 2. **Scryfall Bulk Data によるカード検索。** 実装済み。ライブ API は取り込まず、All Cards を D1 に載せて検索する。詳細は「カード検索」。
-3. **Durable Objects のルームとピック / パス同期。** 未実装。仕様草案は [docs/draft-room.md](docs/draft-room.md)。1 ルーム = 1 つの状態機械。Workers 上の素の WebSocket では卓全体へ配れない。レビューで確定するまで作らない。
-4. **SQLite への永続化と Hibernation。** メモリだけの状態にはしない。アイドル中は Duration が積み上がらないようにする。
+3. **Durable Objects のルームとピック / パス同期。** 作成、参加、開始前の追い出し、開始時の席順、再接続まで実装済み。仕様は [docs/draft-room.md](docs/draft-room.md)。1 ルーム = 1 つの Durable Object。ピックとパスの進行は未実装。
+4. **SQLite への永続化と Hibernation。** ルームの状態は SQLite Durable Object に置き、待機中は Hibernation に入る。ピックの保存は次の段階。
 5. **UI の仕上げ。** カードグリッド、タイマー、座席など。
 
 後回しにするもの: OCR、デジタルパック生成、本格的な認証、Socket.IO。ホスティングの第一候補は Cloudflare Workers のままです。
