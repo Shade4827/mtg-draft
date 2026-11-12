@@ -30,6 +30,23 @@
       "migrations_dir": "migrations",
     },
   ],
+  // ルーム 1 つが DraftRoom（SQLite Durable Object）1 つ。
+  // クラスと migrations はトップレベル。プレビューはバインディングを継承しないので
+  // previews.durable_objects.bindings にも同じ名前を書く。
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "ROOMS",
+        "class_name": "DraftRoom",
+      },
+    ],
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["DraftRoom"],
+    },
+  ],
   // Workers Builds の PR プレビューは、previews が無いと失敗することがある。
   // プレビューは本番設定を継承しない。本番ルート draft.shade4827.net は
   // ここに書かない。ルートと Cron はプレビューの対象にならない。
@@ -41,6 +58,14 @@
   // - vars、KV、D1、R2 などは継承されない。プレビュー用の資源を previews に足す。
   // D1 は継承されないので、同じ database_id をここに書く。
   "previews": {
+    "durable_objects": {
+      "bindings": [
+        {
+          "name": "ROOMS",
+          "class_name": "DraftRoom",
+        },
+      ],
+    },
     "d1_databases": [
       {
         "binding": "DB",

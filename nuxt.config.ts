@@ -1,5 +1,6 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
@@ -22,6 +23,12 @@ export default defineNuxtConfig({
   // nitropack 2.12 以降は、開発時の Cloudflare バインディングのエミュレーションを内蔵している。
   // nitro-cloudflare-dev は足さない。プロキシが二重になる。
   hooks: {
+    "nitro:config"(nitroConfig) {
+      // 開発サーバは Worker の入口を使わない。本番ビルドだけ、
+      // DraftRoom を export し、ルームの WebSocket を Durable Object へ渡す入口にする。
+      if (nitroConfig.dev) return;
+      nitroConfig.entry = fileURLToPath(new URL("./worker/entry.ts", import.meta.url));
+    },
     "nitro:init"(nitro) {
       nitro.hooks.hook("compiled", async () => {
         // Cloudflare は一致した _headers をすべて適用する。Nitro が出す

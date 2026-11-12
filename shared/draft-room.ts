@@ -1,0 +1,376 @@
+// ルームの参加規則。ピックとパスの進行はここには置かない。
+// 席と参加者の形は残してあるので、次の変更で巡を足せる。
+
+export const PLAYER_COUNT = 4;
+
+// 仕様に長さは無い。空文字と過大な入力だけを落とすための上限。
+export const MAX_DISPLAY_NAME_LENGTH = 40;
+
+const PARTICIPANT_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+export type Phase = "lobby" | "started";
+
+export interface ParticipantRecord {
+  participantId: string;
+  displayName: string;
+  seat: number | null;
+  joinedAt: number;
+}
+
+export interface RoomRecord {
+  phase: Phase;
+  hostParticipantId: string;
+  participants: ParticipantRecord[];
+}
+
+export interface RoomParticipantView {
+  participantId: string;
+  displayName: string;
+  seat: number | null;
+  isHost: boolean;
+}
+
+export interface RoomView {
+  phase: Phase;
+  hostParticipantId: string;
+  participants: RoomParticipantView[];
+}
+
+export type RoomErrorCode =
+  | "invalid_participant"
+  | "invalid_name"
+  | "invalid_message"
+  | "room_gone"
+  | "room_exists"
+  | "room_full"
+  | "room_started"
+  | "need_name"
+  | "not_host"
+  | "not_in_room"
+  | "cannot_kick_host"
+  | "not_enough_players"
+  | "already_started";
+
+export type RoomMutation =
+  | { kind: "none" }
+  | { kind: "create"; participant: ParticipantRecord }
+  | { kind: "join"; participant: ParticipantRecord }
+  | { kind: "kick"; targetId: string }
+  | { kind: "start"; seats: { participantId: string; seat: number }[] };
+
+export type RoomCommandResult =
+  | {
+      ok: true;
+      room: RoomRecord;
+      mutation: RoomMutation;
+      broadcast: boolean;
+      omitParticipantId?: string;
+    }
+  | { ok: false; code: RoomErrorCode };
+
+export type ClientCommand =
+  | { type: "hello"; participantId: string; displayName?: string }
+  | { type: "kick"; participantId: string; targetId: string }
+  | { type: "start"; participantId: string };
+
+export type ServerEvent =
+  | { type: "state"; room: RoomView }
+  | { type: "error"; code: RoomErrorCode }
+  | { type: "kicked" };
+
+export interface RoomCommandOptions {
+  now: number;
+  random: () => number;
+}
+
+const ROOM_ERROR_CODES: readonly RoomErrorCode[] = [
+  "invalid_participant",
+  "invalid_name",
+  "invalid_message",
+  "room_gone",
+  "room_exists",
+  "room_full",
+  "room_started",
+  "need_name",
+  "not_host",
+  "not_in_room",
+  "cannot_kick_host",
+  "not_enough_players",
+  "already_started",
+];
+
+export function isParticipantId(value: string): boolean {
+  return PARTICIPANT_ID_PATTERN.test(value);
+}
+
+export function isRoomId(value: string): boolean {
+  return isParticipantId(value);
+}
+
+export function normalizeDisplayName(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  const length = codePointLength(trimmed);
+  if (length === 0 || length > MAX_DISPLAY_NAME_LENGTH) return null;
+  return trimmed;
+}
+
+export function createRoom(
+  existing: RoomRecord | null,
+  input: { participantId: string; displayName: string },
+  now: number,
+): RoomCommandResult {
+  if (!isParticipantId(input.participantId)) return fail("invalid_participant");
+  const displayName = normalizeDisplayName(input.displayName);
+  if (!displayName) return fail("invalid_name");
+  if (existing) return fail("room_exists");
+  const participant: ParticipantRecord = {
+    participantId: input.participantId,
+    displayName,
+    seat: null,
+    joinedAt: now,
+  };
+  return succeed(
+    {
+      phase: "lobby",
+      hostParticipantId: input.participantId,
+      participants: [participant],
+    },
+    { kind: "create", participant },
+    false,
+  );
+}
+
+export function applyClientCommand(
+  existing: RoomRecord | null,
+  command: ClientCommand,
+  options: RoomCommandOptions,
+): RoomCommandResult {
+  if (command.type === "hello") return applyHello(existing, command, options.now);
+  if (command.type === "kick") return applyKick(existing, command);
+  return applyStart(existing, command, options.random);
+}
+
+export function roomView(room: RoomRecord): RoomView {
+  const indexed = room.participants.map((participant, index) => ({ participant, index }));
+  indexed.sort((left, right) => {
+    const leftSeat = left.participant.seat;
+    const rightSeat = right.participant.seat;
+    if (leftSeat != null && rightSeat != null && leftSeat !== rightSeat)
+      return leftSeat - rightSeat;
+    if (left.participant.joinedAt !== right.participant.joinedAt) {
+      return left.participant.joinedAt - right.participant.joinedAt;
+    }
+    return left.index - right.index;
+  });
+  return {
+    phase: room.phase,
+    hostParticipantId: room.hostParticipantId,
+    participants: indexed.map(({ participant }) => ({
+      participantId: participant.participantId,
+      displayName: participant.displayName,
+      seat: participant.seat,
+      isHost: participant.participantId === room.hostParticipantId,
+    })),
+  };
+}
+
+export function hostCanStart(view: RoomView, participantId: string): boolean {
+  return (
+    view.phase === "lobby" &&
+    view.hostParticipantId === participantId &&
+    view.participants.length === PLAYER_COUNT
+  );
+}
+
+export function hostCanKick(view: RoomView, actorId: string, targetId: string): boolean {
+  return (
+    view.phase === "lobby" &&
+    view.hostParticipantId === actorId &&
+    actorId !== targetId &&
+    view.participants.some((participant) => participant.participantId === targetId)
+  );
+}
+
+export function parseClientCommand(value: unknown): ClientCommand | null {
+  if (!value || typeof value !== "object") return null;
+  const record = value as Record<string, unknown>;
+  if (typeof record.participantId !== "string") return null;
+  if (record.type === "hello") {
+    if (record.displayName === undefined) {
+      return { type: "hello", participantId: record.participantId };
+    }
+    if (typeof record.displayName !== "string") return null;
+    return {
+      type: "hello",
+      participantId: record.participantId,
+      displayName: record.displayName,
+    };
+  }
+  if (record.type === "start") return { type: "start", participantId: record.participantId };
+  if (record.type === "kick") {
+    if (typeof record.targetId !== "string") return null;
+    return { type: "kick", participantId: record.participantId, targetId: record.targetId };
+  }
+  return null;
+}
+
+export function parseServerEvent(value: unknown): ServerEvent | null {
+  if (!value || typeof value !== "object") return null;
+  const record = value as Record<string, unknown>;
+  if (record.type === "kicked") return { type: "kicked" };
+  if (record.type === "error" && isRoomErrorCode(record.code)) {
+    return { type: "error", code: record.code };
+  }
+  if (record.type === "state" && isRoomView(record.room)) {
+    return { type: "state", room: record.room };
+  }
+  return null;
+}
+
+function applyHello(
+  existing: RoomRecord | null,
+  command: Extract<ClientCommand, { type: "hello" }>,
+  now: number,
+): RoomCommandResult {
+  if (!isParticipantId(command.participantId)) return fail("invalid_participant");
+  if (!existing) return fail("room_gone");
+  if (findParticipant(existing, command.participantId)) {
+    return succeed(existing, { kind: "none" }, false);
+  }
+  if (existing.phase !== "lobby") return fail("room_started");
+  if (existing.participants.length >= PLAYER_COUNT) return fail("room_full");
+  if (command.displayName === undefined) return fail("need_name");
+  const displayName = normalizeDisplayName(command.displayName);
+  if (!displayName) return fail("invalid_name");
+  const participant: ParticipantRecord = {
+    participantId: command.participantId,
+    displayName,
+    seat: null,
+    joinedAt: now,
+  };
+  return succeed(
+    { ...existing, participants: [...existing.participants, participant] },
+    { kind: "join", participant },
+    true,
+  );
+}
+
+function applyKick(
+  existing: RoomRecord | null,
+  command: Extract<ClientCommand, { type: "kick" }>,
+): RoomCommandResult {
+  if (!isParticipantId(command.participantId) || !isParticipantId(command.targetId)) {
+    return fail("invalid_participant");
+  }
+  if (!existing) return fail("room_gone");
+  if (existing.hostParticipantId !== command.participantId) return fail("not_host");
+  if (existing.phase !== "lobby") return fail("room_started");
+  if (command.targetId === existing.hostParticipantId) return fail("cannot_kick_host");
+  if (!findParticipant(existing, command.targetId)) return fail("not_in_room");
+  return succeed(
+    {
+      ...existing,
+      participants: existing.participants.filter(
+        (participant) => participant.participantId !== command.targetId,
+      ),
+    },
+    { kind: "kick", targetId: command.targetId },
+    true,
+    command.targetId,
+  );
+}
+
+function applyStart(
+  existing: RoomRecord | null,
+  command: Extract<ClientCommand, { type: "start" }>,
+  random: () => number,
+): RoomCommandResult {
+  if (!isParticipantId(command.participantId)) return fail("invalid_participant");
+  if (!existing) return fail("room_gone");
+  if (existing.hostParticipantId !== command.participantId) return fail("not_host");
+  if (existing.phase !== "lobby") return fail("already_started");
+  if (existing.participants.length !== PLAYER_COUNT) return fail("not_enough_players");
+  const participants = assignSeats(existing.participants, random);
+  const seats = participants.map((participant) => {
+    if (participant.seat == null) throw new Error("seat missing");
+    return { participantId: participant.participantId, seat: participant.seat };
+  });
+  return succeed({ ...existing, phase: "started", participants }, { kind: "start", seats }, true);
+}
+
+// 席番号は 1 から 4。円周上の並びとして保持する。
+// 番号が増える向きをパスの反時計回りと同一視するかは、ピック進行を足すときに決める。
+function assignSeats(
+  participants: readonly ParticipantRecord[],
+  random: () => number,
+): ParticipantRecord[] {
+  const order = participants.map((participant) => participant.participantId);
+  for (let index = order.length - 1; index > 0; index -= 1) {
+    const sample = random();
+    if (!(sample >= 0 && sample < 1)) throw new Error("random must be in [0, 1)");
+    const swapIndex = Math.min(index, Math.floor(sample * (index + 1)));
+    const current = order[index];
+    const swap = order[swapIndex];
+    if (current === undefined || swap === undefined) throw new Error("seat index");
+    order[index] = swap;
+    order[swapIndex] = current;
+  }
+  const seatOf = new Map(order.map((id, index) => [id, index + 1]));
+  return participants.map((participant) => ({
+    ...participant,
+    seat: seatOf.get(participant.participantId) ?? null,
+  }));
+}
+
+function findParticipant(room: RoomRecord, participantId: string): ParticipantRecord | undefined {
+  return room.participants.find((participant) => participant.participantId === participantId);
+}
+
+function codePointLength(value: string): number {
+  let length = 0;
+  for (let index = 0; index < value.length;) {
+    const code = value.codePointAt(index);
+    if (code === undefined) break;
+    index += code > 0xffff ? 2 : 1;
+    length += 1;
+  }
+  return length;
+}
+
+function fail(code: RoomErrorCode): RoomCommandResult {
+  return { ok: false, code };
+}
+
+function succeed(
+  room: RoomRecord,
+  mutation: RoomMutation,
+  broadcast: boolean,
+  omitParticipantId?: string,
+): RoomCommandResult {
+  return { ok: true, room, mutation, broadcast, omitParticipantId };
+}
+
+function isRoomErrorCode(value: unknown): value is RoomErrorCode {
+  return typeof value === "string" && ROOM_ERROR_CODES.some((code) => code === value);
+}
+
+function isRoomView(value: unknown): value is RoomView {
+  if (!value || typeof value !== "object") return false;
+  const record = value as Record<string, unknown>;
+  if (record.phase !== "lobby" && record.phase !== "started") return false;
+  if (typeof record.hostParticipantId !== "string") return false;
+  if (!Array.isArray(record.participants)) return false;
+  return record.participants.every(isParticipantView);
+}
+
+function isParticipantView(value: unknown): value is RoomParticipantView {
+  if (!value || typeof value !== "object") return false;
+  const record = value as Record<string, unknown>;
+  return (
+    typeof record.participantId === "string" &&
+    typeof record.displayName === "string" &&
+    (record.seat === null || typeof record.seat === "number") &&
+    typeof record.isHost === "boolean"
+  );
+}

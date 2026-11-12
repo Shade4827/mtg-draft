@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import type { CardMetaResponse, CardSearchResponse, CardSummary } from "#shared/cards";
+import { normalizeDisplayName } from "#shared/draft-room";
+import { loadParticipantId } from "#shared/participant-id";
 import { pageTitle, site } from "#shared/site";
 
 useHead({
@@ -10,6 +12,9 @@ useHead({
 
 const { data: meta, error: metaError } = await useFetch<CardMetaResponse>("/api/cards/meta");
 
+const displayName = ref("");
+const creating = ref(false);
+const createError = ref("");
 const query = ref("");
 const cards = ref<CardSummary[]>([]);
 const searching = ref(false);
@@ -79,6 +84,42 @@ function isAbort(error: unknown): boolean {
   );
 }
 
+async function createRoom(): Promise<void> {
+  const name = normalizeDisplayName(displayName.value);
+  if (!name) {
+    createError.value = "表示名は1文字以上40文字以内にしてください。";
+    return;
+  }
+  creating.value = true;
+  createError.value = "";
+  try {
+    const result = await $fetch<{ roomId: string }>("/api/rooms", {
+      method: "POST",
+      body: { participantId: loadParticipantId(), displayName: name },
+    });
+    await navigateTo(`/rooms/${result.roomId}`);
+  } catch (error) {
+    createError.value = createErrorText(error);
+  } finally {
+    creating.value = false;
+  }
+}
+
+function createErrorText(error: unknown): string {
+  const code =
+    error &&
+    typeof error === "object" &&
+    "statusMessage" in error &&
+    typeof error.statusMessage === "string"
+      ? error.statusMessage
+      : "";
+  if (code === "invalid_name") return "表示名は1文字以上40文字以内にしてください。";
+  if (code === "rooms_unavailable") {
+    return "ルームに接続できません。ローカルでは vp run preview を使ってください。";
+  }
+  return "ルームを作成できませんでした。";
+}
+
 function formatUpdated(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
@@ -98,6 +139,21 @@ function formatUpdated(iso: string): string {
     <p class="eyebrow">{{ site.host }}</p>
     <h1>{{ site.name }}</h1>
     <p class="lead">{{ site.description }}</p>
+
+    <section class="room">
+      <h2>ルームを作る</h2>
+      <p class="hint">
+        ログインはありません。共有 URL と表示名で参加します。4人揃うまで開始できません。
+      </p>
+      <form @submit.prevent="createRoom">
+        <label for="display-name">表示名</label>
+        <input id="display-name" v-model="displayName" type="text" autocomplete="nickname" />
+        <button type="submit" :disabled="creating">
+          {{ creating ? "作成しています…" : "ルームを作る" }}
+        </button>
+      </form>
+      <p v-if="createError" class="hint">{{ createError }}</p>
+    </section>
 
     <form class="search" role="search" @submit.prevent>
       <label for="card-query">カード名</label>
@@ -208,8 +264,37 @@ input {
 
 .hint,
 .set,
-footer {
+footer,
+h2,
+button {
   font-family: ui-sans-serif, system-ui, sans-serif;
+}
+
+h2 {
+  margin: 0;
+  font-size: 1.3rem;
+  font-weight: 600;
+}
+
+.room {
+  max-width: 36rem;
+  margin-top: 2.5rem;
+}
+
+button {
+  margin-top: 0.75rem;
+  padding: 0.55rem 0.9rem;
+  border: 1px solid #1c1915;
+  border-radius: 0.4rem;
+  font-size: 0.9rem;
+  color: #f4f0e6;
+  background: #1c1915;
+}
+
+button:disabled {
+  border-color: #c9bfb0;
+  color: #6b6256;
+  background: #e7e0d4;
 }
 
 .hint {
