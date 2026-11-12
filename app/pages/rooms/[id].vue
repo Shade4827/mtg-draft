@@ -138,7 +138,18 @@ function kick(targetId: string): void {
   send({ type: "kick", participantId: participantId.value, targetId });
 }
 
-function send(command: { type: "start" | "kick"; participantId: string; targetId?: string }): void {
+function sendDraft(command: {
+  type: "set_mode" | "save_pack" | "select_card" | "confirm_pick";
+  mode?: "self" | "host";
+  packId?: string;
+  cards?: unknown;
+  confirmCount?: boolean;
+  cardId?: string;
+}): void {
+  send({ ...command, participantId: participantId.value });
+}
+
+function send(command: { type: string; participantId: string; targetId?: string }): void {
   if (!socket || socket.readyState !== WebSocket.OPEN) {
     actionError.value = "接続が切れています。";
     return;
@@ -203,6 +214,18 @@ function errorMessage(code: RoomErrorCode): string {
       return "4人揃うまで開始できません。";
     case "already_started":
       return "すでに開始しています。";
+    case "wrong_step":
+      return "いまはその操作ができません。";
+    case "need_count_confirm":
+      return "枚数を確認してから登録してください。";
+    case "need_selection":
+      return "カードを選んでから確定してください。";
+    case "invalid_card":
+      return "登録できないカードです。";
+    case "mode_locked":
+      return "この巡の登録が始まっているので、登録方法は変えられません。";
+    case "too_many_packs":
+      return "この巡のパックは4つまでです。";
     default:
       return "操作できませんでした。";
   }
@@ -257,14 +280,27 @@ function canKick(targetId: string): boolean {
       </form>
 
       <section v-if="room">
-        <h2>{{ room.phase === "lobby" ? "開始前" : "席順" }}</h2>
+        <h2>{{ room.phase === "lobby" ? "開始前" : "卓" }}</h2>
         <p class="hint">
-          <template v-if="room.phase === 'lobby'">
+          <template v-if="room.phase === 'lobby' && room.participants.length < PLAYER_COUNT">
             {{ room.participants.length }} / {{ PLAYER_COUNT }} 人。4人揃うまで開始できません。
           </template>
-          <template v-else>
-            席順を決めました。ピックとパスは、この画面にはまだありません。
+          <template v-else-if="room.phase === 'lobby'">
+            4人そろいました。ホストが開始できます。
           </template>
+          <template v-else-if="room.draft?.step === 'choose_mode'">
+            {{ room.draft.round }} 巡目。席順は決まっています。登録方法を選びます。
+          </template>
+          <template v-else-if="room.draft?.step === 'register'">
+            {{ room.draft.round }} 巡目。パックの登録 {{ room.draft.registeredPackCount }} / 4。
+          </template>
+          <template v-else-if="room.draft?.step === 'pick'">
+            {{ room.draft.round }} 巡目。ピック中です。
+          </template>
+          <template v-else-if="room.draft?.step === 'complete'">3 巡が終わりました。</template>
+          <template v-else
+            >席順は決まっています。ピックの状態がないので、ルームを作り直してください。</template
+          >
         </p>
         <ul>
           <li v-for="person in room.participants" :key="person.participantId">
@@ -272,6 +308,9 @@ function canKick(targetId: string): boolean {
             <span v-if="person.isHost" class="tag">ホスト</span>
             <span v-if="person.participantId === participantId" class="tag">あなた</span>
             <span v-if="person.seat != null" class="tag">席 {{ person.seat }}</span>
+            <span v-if="person.registered" class="tag">登録済み</span>
+            <span v-if="person.picking" class="tag">ピック中</span>
+            <span v-if="person.waiting" class="tag">受け取り待ち</span>
             <button
               v-if="canKick(person.participantId)"
               type="button"
@@ -289,6 +328,13 @@ function canKick(targetId: string): boolean {
         >
           開始
         </button>
+        <DraftBoard
+          v-if="room.phase === 'started' && room.draft && room.you"
+          :draft="room.draft"
+          :you="room.you"
+          :is-host="isHost"
+          @command="sendDraft"
+        />
       </section>
       <p v-if="actionError" class="hint">{{ actionError }}</p>
     </template>

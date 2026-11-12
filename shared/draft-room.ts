@@ -1,5 +1,26 @@
-// ルームの参加規則。ピックとパスの進行はここには置かない。
-// 席と参加者の形は残してあるので、次の変更で巡を足せる。
+// ルームの参加と、ピック・パスの進行。巡の中身は draft-progress.ts。
+
+import {
+  applyDraftCommand,
+  type DraftClientCommand,
+  type DraftErrorCode,
+  type DraftPublicView,
+  initialDraft,
+  playerFlags,
+  publicDraft,
+  shuffleCopy,
+  yourDraft,
+  type YourDraftView,
+} from "./draft-progress";
+
+export type {
+  DraftPublicView,
+  DraftStep,
+  PassDirection,
+  PhysicalCard,
+  YourDraftView,
+  YourPackView,
+} from "./draft-progress";
 
 export const PLAYER_COUNT = 4;
 
@@ -21,6 +42,7 @@ export interface RoomRecord {
   phase: Phase;
   hostParticipantId: string;
   participants: ParticipantRecord[];
+  draft: import("./draft-progress").DraftState | null;
 }
 
 export interface RoomParticipantView {
@@ -28,12 +50,17 @@ export interface RoomParticipantView {
   displayName: string;
   seat: number | null;
   isHost: boolean;
+  waiting: boolean;
+  picking: boolean;
+  registered: boolean;
 }
 
 export interface RoomView {
   phase: Phase;
   hostParticipantId: string;
   participants: RoomParticipantView[];
+  draft: DraftPublicView | null;
+  you: YourDraftView | null;
 }
 
 export type RoomErrorCode =
@@ -49,14 +76,20 @@ export type RoomErrorCode =
   | "not_in_room"
   | "cannot_kick_host"
   | "not_enough_players"
-  | "already_started";
+  | "already_started"
+  | DraftErrorCode;
 
 export type RoomMutation =
   | { kind: "none" }
   | { kind: "create"; participant: ParticipantRecord }
   | { kind: "join"; participant: ParticipantRecord }
   | { kind: "kick"; targetId: string }
-  | { kind: "start"; seats: { participantId: string; seat: number }[] };
+  | {
+      kind: "start";
+      seats: { participantId: string; seat: number }[];
+      draft: import("./draft-progress").DraftState;
+    }
+  | { kind: "draft"; draft: import("./draft-progress").DraftState };
 
 export type RoomCommandResult =
   | {
@@ -71,7 +104,8 @@ export type RoomCommandResult =
 export type ClientCommand =
   | { type: "hello"; participantId: string; displayName?: string }
   | { type: "kick"; participantId: string; targetId: string }
-  | { type: "start"; participantId: string };
+  | { type: "start"; participantId: string }
+  | DraftClientCommand;
 
 export type ServerEvent =
   | { type: "state"; room: RoomView }
@@ -81,6 +115,7 @@ export type ServerEvent =
 export interface RoomCommandOptions {
   now: number;
   random: () => number;
+  nextId?: () => string;
 }
 
 const ROOM_ERROR_CODES: readonly RoomErrorCode[] = [
@@ -97,6 +132,12 @@ const ROOM_ERROR_CODES: readonly RoomErrorCode[] = [
   "cannot_kick_host",
   "not_enough_players",
   "already_started",
+  "wrong_step",
+  "need_count_confirm",
+  "need_selection",
+  "invalid_card",
+  "mode_locked",
+  "too_many_packs",
 ];
 
 export function isParticipantId(value: string): boolean {
@@ -135,6 +176,7 @@ export function createRoom(
       phase: "lobby",
       hostParticipantId: input.participantId,
       participants: [participant],
+      draft: null,
     },
     { kind: "create", participant },
     false,
@@ -148,10 +190,11 @@ export function applyClientCommand(
 ): RoomCommandResult {
   if (command.type === "hello") return applyHello(existing, command, options.now);
   if (command.type === "kick") return applyKick(existing, command);
-  return applyStart(existing, command, options.random);
+  if (command.type === "start") return applyStart(existing, command, options.random);
+  return applyDraft(existing, command, options);
 }
 
-export function roomView(room: RoomRecord): RoomView {
+export function roomView(room: RoomRecord, viewerId: string | null = null): RoomView {
   const indexed = room.participants.map((participant, index) => ({ participant, index }));
   indexed.sort((left, right) => {
     const leftSeat = left.participant.seat;
@@ -166,12 +209,20 @@ export function roomView(room: RoomRecord): RoomView {
   return {
     phase: room.phase,
     hostParticipantId: room.hostParticipantId,
-    participants: indexed.map(({ participant }) => ({
-      participantId: participant.participantId,
-      displayName: participant.displayName,
-      seat: participant.seat,
-      isHost: participant.participantId === room.hostParticipantId,
-    })),
+    participants: indexed.map(({ participant }) => {
+      const flags = playerFlags(room.draft, participant.participantId);
+      return {
+        participantId: participant.participantId,
+        displayName: participant.displayName,
+        seat: participant.seat,
+        isHost: participant.participantId === room.hostParticipantId,
+        waiting: flags.waiting,
+        picking: flags.picking,
+        registered: flags.registered,
+      };
+    }),
+    draft: room.draft ? publicDraft(room.draft) : null,
+    you: room.draft && viewerId ? yourDraft(room.draft, viewerId, room.hostParticipantId) : null,
   };
 }
 
@@ -208,6 +259,8 @@ export function parseClientCommand(value: unknown): ClientCommand | null {
     };
   }
   if (record.type === "start") return { type: "start", participantId: record.participantId };
+  const draftCommand = parseDraftCommand(record);
+  if (draftCommand) return draftCommand;
   if (record.type === "kick") {
     if (typeof record.targetId !== "string") return null;
     return { type: "kick", participantId: record.participantId, targetId: record.targetId };
@@ -296,26 +349,54 @@ function applyStart(
     if (participant.seat == null) throw new Error("seat missing");
     return { participantId: participant.participantId, seat: participant.seat };
   });
-  return succeed({ ...existing, phase: "started", participants }, { kind: "start", seats }, true);
+  const draft = initialDraft(participants.map((participant) => participant.participantId));
+  return succeed(
+    { ...existing, phase: "started", participants, draft },
+    { kind: "start", seats, draft },
+    true,
+  );
 }
 
-// 席番号は 1 から 4。円周上の並びとして保持する。
-// 番号が増える向きをパスの反時計回りと同一視するかは、ピック進行を足すときに決める。
+function applyDraft(
+  existing: RoomRecord | null,
+  command: DraftClientCommand,
+  options: RoomCommandOptions,
+): RoomCommandResult {
+  if (!isParticipantId(command.participantId)) return fail("invalid_participant");
+  if (!existing) return fail("room_gone");
+  if (!findParticipant(existing, command.participantId)) return fail("not_in_room");
+  if (existing.phase !== "started" || !existing.draft) return fail("wrong_step");
+  if (!options.nextId) throw new Error("nextId is required");
+  const result = applyDraftCommand(existing.draft, {
+    actorId: command.participantId,
+    hostId: existing.hostParticipantId,
+    seats: existing.participants.map((participant) => ({
+      participantId: participant.participantId,
+      seat: participant.seat,
+    })),
+    playerCount: PLAYER_COUNT,
+    command,
+    random: options.random,
+    nextId: options.nextId,
+  });
+  if (!result.ok) return fail(result.code);
+  return succeed(
+    { ...existing, draft: result.draft },
+    { kind: "draft", draft: result.draft },
+    true,
+  );
+}
+
+// 席番号は 1 から 4。番号が増える向きが反時計回りで、1・3 巡目のパスと同じ。
 function assignSeats(
   participants: readonly ParticipantRecord[],
   random: () => number,
 ): ParticipantRecord[] {
-  const order = participants.map((participant) => participant.participantId);
-  for (let index = order.length - 1; index > 0; index -= 1) {
-    const sample = random();
-    if (!(sample >= 0 && sample < 1)) throw new Error("random must be in [0, 1)");
-    const swapIndex = Math.min(index, Math.floor(sample * (index + 1)));
-    const current = order[index];
-    const swap = order[swapIndex];
-    if (current === undefined || swap === undefined) throw new Error("seat index");
-    order[index] = swap;
-    order[swapIndex] = current;
-  }
+  // 席番号の 1→2→3→4 は反時計回り。シャッフルは誰が何番かを決めるだけで、向きは変えない。
+  const order = shuffleCopy(
+    participants.map((participant) => participant.participantId),
+    random,
+  );
   const seatOf = new Map(order.map((id, index) => [id, index + 1]));
   return participants.map((participant) => ({
     ...participant,
@@ -355,13 +436,44 @@ function isRoomErrorCode(value: unknown): value is RoomErrorCode {
   return typeof value === "string" && ROOM_ERROR_CODES.some((code) => code === value);
 }
 
+function parseDraftCommand(record: Record<string, unknown>): DraftClientCommand | null {
+  if (typeof record.participantId !== "string") return null;
+  if (record.type === "set_mode") {
+    if (record.mode !== "self" && record.mode !== "host") return null;
+    return { type: "set_mode", participantId: record.participantId, mode: record.mode };
+  }
+  if (record.type === "save_pack") {
+    if (!Array.isArray(record.cards) || typeof record.confirmCount !== "boolean") return null;
+    const packId = record.packId;
+    if (packId !== undefined && typeof packId !== "string") return null;
+    return {
+      type: "save_pack",
+      participantId: record.participantId,
+      packId,
+      cards: record.cards,
+      confirmCount: record.confirmCount,
+    };
+  }
+  if (record.type === "select_card") {
+    if (typeof record.cardId !== "string") return null;
+    return { type: "select_card", participantId: record.participantId, cardId: record.cardId };
+  }
+  if (record.type === "confirm_pick") {
+    return { type: "confirm_pick", participantId: record.participantId };
+  }
+  return null;
+}
+
 function isRoomView(value: unknown): value is RoomView {
   if (!value || typeof value !== "object") return false;
   const record = value as Record<string, unknown>;
   if (record.phase !== "lobby" && record.phase !== "started") return false;
   if (typeof record.hostParticipantId !== "string") return false;
-  if (!Array.isArray(record.participants)) return false;
-  return record.participants.every(isParticipantView);
+  if (!Array.isArray(record.participants) || !record.participants.every(isParticipantView)) {
+    return false;
+  }
+  if (record.draft == null) return record.you == null;
+  return isDraftPublic(record.draft) && (record.you == null || isYourDraft(record.you));
 }
 
 function isParticipantView(value: unknown): value is RoomParticipantView {
@@ -371,6 +483,40 @@ function isParticipantView(value: unknown): value is RoomParticipantView {
     typeof record.participantId === "string" &&
     typeof record.displayName === "string" &&
     (record.seat === null || typeof record.seat === "number") &&
-    typeof record.isHost === "boolean"
+    typeof record.isHost === "boolean" &&
+    typeof record.waiting === "boolean" &&
+    typeof record.picking === "boolean" &&
+    typeof record.registered === "boolean"
+  );
+}
+
+function isDraftPublic(value: unknown): boolean {
+  if (!value || typeof value !== "object") return false;
+  const record = value as Record<string, unknown>;
+  return (
+    typeof record.round === "number" &&
+    (record.step === "choose_mode" ||
+      record.step === "register" ||
+      record.step === "pick" ||
+      record.step === "complete") &&
+    (record.mode === null || record.mode === "self" || record.mode === "host") &&
+    (record.confirmedCount === null || typeof record.confirmedCount === "number") &&
+    typeof record.registeredPackCount === "number" &&
+    (record.direction === "ccw" || record.direction === "cw")
+  );
+}
+
+function isYourDraft(value: unknown): boolean {
+  if (!value || typeof value !== "object") return false;
+  const record = value as Record<string, unknown>;
+  return (
+    typeof record.queueCount === "number" &&
+    Array.isArray(record.hand) &&
+    (record.selectedCardId === null || typeof record.selectedCardId === "string") &&
+    Array.isArray(record.pool) &&
+    Array.isArray(record.packs) &&
+    typeof record.canRegister === "boolean" &&
+    (record.countSourcePackId === null || typeof record.countSourcePackId === "string") &&
+    (record.firstPackCount === null || typeof record.firstPackCount === "number")
   );
 }

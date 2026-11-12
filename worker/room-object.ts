@@ -10,6 +10,8 @@ import {
   type ServerEvent,
 } from "../shared/draft-room";
 
+const MAX_MESSAGE_CHARS = 48_000;
+
 interface RoomRow extends Record<string, SqlStorageValue> {
   phase: string;
   host_participant_id: string;
@@ -23,7 +25,8 @@ interface ParticipantRow extends Record<string, SqlStorageValue> {
 }
 
 // 1 ルームが 1 オブジェクト。待機中はアラームもタイマーも持たず、Hibernation に入る。
-// 書き込みは作成、参加、追い出し、開始だけ。再接続と切断では SQL を更新しない。
+// 書き込みは作成、参加、追い出し、開始、登録、選択、確定だけ。
+// 再接続と切断では SQL を更新しない。ドラフトは draft_state の 1 行だけを更新する。
 export class DraftRoom extends DurableObject<Cloudflare.Env> {
   constructor(ctx: DurableObjectState, env: Cloudflare.Env) {
     super(ctx, env);
@@ -84,6 +87,13 @@ export class DraftRoom extends DurableObject<Cloudflare.Env> {
         joined_at INTEGER NOT NULL
       )`,
     );
+    // ピックの状態は 1 行の JSON。新しいクラスや migration は足さない。
+    this.ctx.storage.sql.exec(
+      `CREATE TABLE IF NOT EXISTS draft_state (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        state_json TEXT NOT NULL
+      )`,
+    );
   }
 
   private async createFromRequest(request: Request): Promise<Response> {
@@ -112,7 +122,7 @@ export class DraftRoom extends DurableObject<Cloudflare.Env> {
 
   private handleMessage(socket: WebSocket, message: string | ArrayBuffer): void {
     const text = typeof message === "string" ? message : new TextDecoder().decode(message);
-    if (text.length > 2_000) {
+    if (text.length > MAX_MESSAGE_CHARS) {
       this.send(socket, { type: "error", code: "invalid_message" });
       return;
     }
@@ -131,6 +141,7 @@ export class DraftRoom extends DurableObject<Cloudflare.Env> {
     const result = applyClientCommand(this.loadRoom(), command, {
       now: Date.now(),
       random: randomUnit,
+      nextId: () => crypto.randomUUID(),
     });
     if (!result.ok) {
       this.send(socket, { type: "error", code: result.code });
@@ -140,9 +151,8 @@ export class DraftRoom extends DurableObject<Cloudflare.Env> {
     if (command.type === "hello")
       socket.serializeAttachment({ participantId: command.participantId });
     if (result.omitParticipantId) this.closeParticipant(result.omitParticipantId);
-    const state: ServerEvent = { type: "state", room: roomView(result.room) };
-    if (result.broadcast) this.sendState(state, result.omitParticipantId);
-    else this.send(socket, state);
+    if (result.broadcast) this.sendViews(result.room, result.omitParticipantId);
+    else this.sendView(socket, result.room, command.participantId);
   }
 
   private loadRoom(): RoomRecord | null {
@@ -168,7 +178,19 @@ export class DraftRoom extends DurableObject<Cloudflare.Env> {
         seat: typeof participant.seat === "number" ? participant.seat : null,
         joinedAt: participant.joined_at,
       })),
+      draft: this.loadDraft(),
     };
+  }
+
+  private loadDraft(): RoomRecord["draft"] {
+    const rows = this.ctx.storage.sql
+      .exec<{ state_json: string }>("SELECT state_json FROM draft_state WHERE id = 1")
+      .toArray();
+    const json = rows[0]?.state_json;
+    if (!json) return null;
+    const parsed: unknown = JSON.parse(json);
+    if (!parsed || typeof parsed !== "object") throw new Error("draft state");
+    return parsed as RoomRecord["draft"];
   }
 
   private persist(mutation: RoomMutation): void {
@@ -196,14 +218,22 @@ export class DraftRoom extends DurableObject<Cloudflare.Env> {
       sql.exec("DELETE FROM participants WHERE participant_id = ?", mutation.targetId);
       return;
     }
-    for (const seat of mutation.seats) {
+    if (mutation.kind === "start") {
+      for (const seat of mutation.seats) {
+        sql.exec(
+          "UPDATE participants SET seat = ? WHERE participant_id = ?",
+          seat.seat,
+          seat.participantId,
+        );
+      }
+      sql.exec("UPDATE room SET phase = 'started' WHERE id = 1");
       sql.exec(
-        "UPDATE participants SET seat = ? WHERE participant_id = ?",
-        seat.seat,
-        seat.participantId,
+        "INSERT INTO draft_state (id, state_json) VALUES (1, ?)",
+        JSON.stringify(mutation.draft),
       );
+      return;
     }
-    sql.exec("UPDATE room SET phase = 'started' WHERE id = 1");
+    sql.exec("UPDATE draft_state SET state_json = ? WHERE id = 1", JSON.stringify(mutation.draft));
   }
 
   private insertParticipant(participant: ParticipantRecord): void {
@@ -224,12 +254,18 @@ export class DraftRoom extends DurableObject<Cloudflare.Env> {
     }
   }
 
-  private sendState(event: ServerEvent, omitParticipantId?: string): void {
+  private sendViews(room: RoomRecord, omitParticipantId?: string): void {
     for (const socket of this.ctx.getWebSockets()) {
-      if (omitParticipantId && attachedParticipantId(socket) === omitParticipantId) continue;
+      const viewer = attachedParticipantId(socket);
+      if (!viewer || viewer === omitParticipantId) continue;
       if (socket.readyState !== WebSocket.OPEN) continue;
-      this.send(socket, event);
+      this.sendView(socket, room, viewer);
     }
+  }
+
+  private sendView(socket: WebSocket, room: RoomRecord, viewerId: string): void {
+    const event: ServerEvent = { type: "state", room: roomView(room, viewerId) };
+    this.send(socket, event);
   }
 
   private send(socket: WebSocket, event: ServerEvent): void {
