@@ -80,6 +80,8 @@ Vite+ は Vite 8 / Rolldown を Nuxt のバンドラとして使います。Nuxt
 | 依存パッケージの追加                 | `vp add` / `vp add -D` |
 | 依存パッケージの削除                 | `vp remove`            |
 
+プルリクエストと `main` への push では、GitHub Actions（`.github/workflows/ci.yml`）が Ubuntu 上で `vp check`、`vp lint`、`vp test` を実行します。結果はプルリクエストの Checks に出ます。同じプルリクエストへ新しい push があると、進行中の古い実行はキャンセルされます。デプロイ、リモートの D1、カード取り込みはこのワークフローでは走りません。
+
 `vp` が PATH に無いときは、上のグローバル CLI を入れるか、インストール後の `./node_modules/.bin/vp` を使います。パッケージの操作に pnpm を直接呼ぶ必要はありません。Vite+ が下で pnpm を実行します。
 
 開発中の疎通確認:
@@ -127,7 +129,7 @@ scripts/             Worker の外で動くカード取り込み
 migrations/          D1 のマイグレーション
 tests/               Vitest のユニットテストと、ローカル D1 への取り込みテスト
 public/              そのまま配信する静的ファイル
-.github/workflows/   月次のカード取り込み
+.github/workflows/   チェックとテスト、月次のカード取り込み
 nuxt.config.ts       Nuxt / Nitro（cloudflare_module）
 vite.config.ts       Vite+ のフォーマット、リント、テスト。アプリのバンドラ設定ではない
 pnpm-workspace.yaml  pnpm の overrides と allowBuilds
