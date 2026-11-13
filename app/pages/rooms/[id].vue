@@ -130,8 +130,8 @@ function submitName(): void {
   else connect();
 }
 
-function start(): void {
-  send({ type: "start", participantId: participantId.value });
+function start(mode: "self" | "host"): void {
+  send({ type: "start", participantId: participantId.value, mode });
 }
 
 function kick(targetId: string): void {
@@ -139,8 +139,7 @@ function kick(targetId: string): void {
 }
 
 function sendDraft(command: {
-  type: "set_mode" | "save_pack" | "select_card" | "confirm_pick";
-  mode?: "self" | "host";
+  type: "save_pack" | "select_card" | "confirm_pick";
   packId?: string;
   cards?: unknown;
   confirmCount?: boolean;
@@ -149,7 +148,12 @@ function sendDraft(command: {
   send({ ...command, participantId: participantId.value });
 }
 
-function send(command: { type: string; participantId: string; targetId?: string }): void {
+function send(command: {
+  type: string;
+  participantId: string;
+  targetId?: string;
+  mode?: "self" | "host";
+}): void {
   if (!socket || socket.readyState !== WebSocket.OPEN) {
     actionError.value = "接続が切れています。";
     return;
@@ -222,8 +226,6 @@ function errorMessage(code: RoomErrorCode): string {
       return "カードを選んでから確定してください。";
     case "invalid_card":
       return "登録できないカードです。";
-    case "mode_locked":
-      return "この巡の登録が始まっているので、登録方法は変えられません。";
     case "too_many_packs":
       return "この巡のパックは4つまでです。";
     default:
@@ -286,10 +288,7 @@ function canKick(targetId: string): boolean {
             {{ room.participants.length }} / {{ PLAYER_COUNT }} 人。4人揃うまで開始できません。
           </template>
           <template v-else-if="room.phase === 'lobby'">
-            4人そろいました。ホストが開始できます。
-          </template>
-          <template v-else-if="room.draft?.step === 'choose_mode'">
-            {{ room.draft.round }} 巡目。席順は決まっています。登録方法を選びます。
+            4人そろいました。ホストが、3巡とも使う登録方法を選んで開始します。
           </template>
           <template v-else-if="room.draft?.step === 'register'">
             {{ room.draft.round }} 巡目。パックの登録 {{ room.draft.registeredPackCount }} / 4。
@@ -320,14 +319,14 @@ function canKick(targetId: string): boolean {
             </button>
           </li>
         </ul>
-        <button
-          v-if="isHost && room.phase === 'lobby'"
-          type="button"
-          :disabled="!canStart"
-          @click="start"
-        >
-          開始
-        </button>
+        <div v-if="isHost && room.phase === 'lobby'" class="actions">
+          <button type="button" :disabled="!canStart" @click="start('self')">
+            各自が登録して開始
+          </button>
+          <button type="button" :disabled="!canStart" @click="start('host')">
+            ホストが登録して開始
+          </button>
+        </div>
         <DraftBoard
           v-if="room.phase === 'started' && room.draft && room.you"
           :draft="room.draft"
@@ -468,6 +467,17 @@ li button {
 .tag {
   font-size: 0.8rem;
   color: #6b6256;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  max-width: 40rem;
+}
+
+.actions button {
+  margin-top: 0.75rem;
 }
 
 .back {

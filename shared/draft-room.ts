@@ -4,6 +4,7 @@ import {
   applyDraftCommand,
   type DraftClientCommand,
   type DraftErrorCode,
+  type DraftMode,
   type DraftPublicView,
   initialDraft,
   playerFlags,
@@ -104,7 +105,7 @@ export type RoomCommandResult =
 export type ClientCommand =
   | { type: "hello"; participantId: string; displayName?: string }
   | { type: "kick"; participantId: string; targetId: string }
-  | { type: "start"; participantId: string }
+  | { type: "start"; participantId: string; mode: DraftMode }
   | DraftClientCommand;
 
 export type ServerEvent =
@@ -136,7 +137,6 @@ const ROOM_ERROR_CODES: readonly RoomErrorCode[] = [
   "need_count_confirm",
   "need_selection",
   "invalid_card",
-  "mode_locked",
   "too_many_packs",
 ];
 
@@ -258,7 +258,10 @@ export function parseClientCommand(value: unknown): ClientCommand | null {
       displayName: record.displayName,
     };
   }
-  if (record.type === "start") return { type: "start", participantId: record.participantId };
+  if (record.type === "start") {
+    if (record.mode !== "self" && record.mode !== "host") return null;
+    return { type: "start", participantId: record.participantId, mode: record.mode };
+  }
   const draftCommand = parseDraftCommand(record);
   if (draftCommand) return draftCommand;
   if (record.type === "kick") {
@@ -344,12 +347,16 @@ function applyStart(
   if (existing.hostParticipantId !== command.participantId) return fail("not_host");
   if (existing.phase !== "lobby") return fail("already_started");
   if (existing.participants.length !== PLAYER_COUNT) return fail("not_enough_players");
+  if (command.mode !== "self" && command.mode !== "host") return fail("invalid_message");
   const participants = assignSeats(existing.participants, random);
   const seats = participants.map((participant) => {
     if (participant.seat == null) throw new Error("seat missing");
     return { participantId: participant.participantId, seat: participant.seat };
   });
-  const draft = initialDraft(participants.map((participant) => participant.participantId));
+  const draft = initialDraft(
+    participants.map((participant) => participant.participantId),
+    command.mode,
+  );
   return succeed(
     { ...existing, phase: "started", participants, draft },
     { kind: "start", seats, draft },
@@ -438,10 +445,6 @@ function isRoomErrorCode(value: unknown): value is RoomErrorCode {
 
 function parseDraftCommand(record: Record<string, unknown>): DraftClientCommand | null {
   if (typeof record.participantId !== "string") return null;
-  if (record.type === "set_mode") {
-    if (record.mode !== "self" && record.mode !== "host") return null;
-    return { type: "set_mode", participantId: record.participantId, mode: record.mode };
-  }
   if (record.type === "save_pack") {
     if (!Array.isArray(record.cards) || typeof record.confirmCount !== "boolean") return null;
     const packId = record.packId;
@@ -495,10 +498,7 @@ function isDraftPublic(value: unknown): boolean {
   const record = value as Record<string, unknown>;
   return (
     typeof record.round === "number" &&
-    (record.step === "choose_mode" ||
-      record.step === "register" ||
-      record.step === "pick" ||
-      record.step === "complete") &&
+    (record.step === "register" || record.step === "pick" || record.step === "complete") &&
     (record.mode === null || record.mode === "self" || record.mode === "host") &&
     (record.confirmedCount === null || typeof record.confirmedCount === "number") &&
     typeof record.registeredPackCount === "number" &&

@@ -11,7 +11,6 @@ const props = defineProps<{
 const emit = defineEmits<{
   command: [
     command:
-      | { type: "set_mode"; mode: "self" | "host" }
       | { type: "save_pack"; packId?: string; cards: PhysicalCard[]; confirmCount: boolean }
       | { type: "select_card"; cardId: string }
       | { type: "confirm_pick" },
@@ -175,23 +174,15 @@ function warningText(code: string): string {
 <template>
   <section class="board">
     <p class="hint">{{ directionText }}</p>
+    <p v-if="draft.step === 'register' || draft.step === 'pick'" class="hint">
+      {{
+        draft.mode === "host"
+          ? "このドラフトは、ホストが4人分のパックを登録します。方法は開始のときに決まり、3巡とも変わりません。"
+          : "このドラフトは、各自が自分のパックを登録します。方法は開始のときに決まり、3巡とも変わりません。"
+      }}
+    </p>
 
-    <div v-if="draft.step === 'choose_mode'">
-      <p class="hint">
-        ホストの開始では席順だけ決まります。この巡のカードを選ぶのは、4人分のパックがそろってからです。
-      </p>
-      <div v-if="isHost" class="actions">
-        <button type="button" @click="emit('command', { type: 'set_mode', mode: 'self' })">
-          各自が自分のパックを登録する
-        </button>
-        <button type="button" @click="emit('command', { type: 'set_mode', mode: 'host' })">
-          ホストが4人分を登録して配る
-        </button>
-      </div>
-      <p v-else class="hint">ホストが、この巡の登録方法を選ぶまで待っています。</p>
-    </div>
-
-    <div v-else-if="draft.step === 'register'">
+    <div v-if="draft.step === 'register'">
       <p v-if="draft.confirmedCount != null" class="hint">
         この巡の確認済み枚数は {{ draft.confirmedCount }} 枚です。
       </p>

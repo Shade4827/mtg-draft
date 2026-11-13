@@ -48,7 +48,7 @@ function run(room: RoomRecord, command: ClientCommand, random?: () => number): R
   return must(applyClientCommand(room, command, options(random)));
 }
 
-function table(): RoomRecord {
+function table(mode: "self" | "host" = "self"): RoomRecord {
   let room = must(createRoom(null, { participantId: people.host, displayName: "ホスト" }, 1));
   const joins = [
     [people.beta, "B", 2],
@@ -67,7 +67,7 @@ function table(): RoomRecord {
       ),
     );
   }
-  return run(room, { type: "start", participantId: people.host });
+  return run(room, { type: "start", participantId: people.host, mode });
 }
 
 function save(
@@ -97,23 +97,24 @@ describe("席とパスの向き", () => {
 });
 
 describe("パック登録", () => {
-  it("開始すると 1 巡目の登録方法の選択になる", () => {
-    const room = table();
+  it("開始すると、そのとき選んだ方法で 1 巡目の登録が始まる", () => {
+    const room = table("self");
     expect(room.draft?.round).toBe(1);
-    expect(room.draft?.step).toBe("choose_mode");
+    expect(room.draft?.step).toBe("register");
+    expect(room.draft?.mode).toBe("self");
+    const again = applyClientCommand(
+      room,
+      { type: "start", participantId: people.host, mode: "host" },
+      options(),
+    );
+    expect(again).toEqual({ ok: false, code: "already_started" });
+    expect(room.draft?.mode).toBe("self");
     expect(room.participants.find((person) => person.participantId === people.host)?.seat).toBe(1);
     expect(room.participants.find((person) => person.participantId === people.delta)?.seat).toBe(4);
   });
 
-  it("ホストが巡ごとに登録方法を選び、最初のパックで枚数を確認する", () => {
-    let room = run(table(), { type: "set_mode", participantId: people.host, mode: "self" });
-    const denied = applyClientCommand(
-      room,
-      { type: "set_mode", participantId: people.beta, mode: "host" },
-      options(),
-    );
-    expect(denied).toEqual({ ok: false, code: "not_host" });
-
+  it("開始時の登録方法のまま、最初のパックで枚数を確認する", () => {
+    let room = table();
     const unconfirmed = applyClientCommand(
       room,
       {
@@ -140,12 +141,7 @@ describe("パック登録", () => {
 
     room = save(room, people.host, [card(1, "Lightning Bolt"), card(2, "Bolt")]);
     expect(room.draft?.confirmedCount).toBe(2);
-    const locked = applyClientCommand(
-      room,
-      { type: "set_mode", participantId: people.host, mode: "host" },
-      options(),
-    );
-    expect(locked).toEqual({ ok: false, code: "mode_locked" });
+    expect(room.draft?.mode).toBe("self");
 
     const hostView = roomView(room, people.host);
     const betaView = roomView(room, people.beta);
@@ -157,7 +153,7 @@ describe("パック登録", () => {
   });
 
   it("枚数が違っても警告して保存でき、ホスト方式は最初のパックとも比べる", () => {
-    let room = run(table(), { type: "set_mode", participantId: people.host, mode: "host" });
+    let room = table("host");
     room = save(room, people.host, [card(1, "One"), card(2, "Two")]);
     const outsider = applyClientCommand(
       room,
@@ -178,7 +174,7 @@ describe("パック登録", () => {
   });
 
   it("各自の登録が 4 人そろうと、自分のパックが手元に来る", () => {
-    let room = run(table(), { type: "set_mode", participantId: people.host, mode: "self" });
+    let room = table();
     room = save(room, people.host, [card(1, "Host")]);
     room = save(room, people.beta, [card(2, "Beta")]);
     room = save(room, people.gamma, [card(3, "Gamma")]);
@@ -202,7 +198,7 @@ describe("パック登録", () => {
   });
 
   it("ホストが登録した 4 パックは席へランダムに配る", () => {
-    let room = run(table(), { type: "set_mode", participantId: people.host, mode: "host" });
+    let room = table("host");
     room = save(room, people.host, [card(1, "A")]);
     room = save(room, people.host, [card(2, "B")]);
     room = save(room, people.host, [card(3, "C")]);
@@ -218,7 +214,7 @@ describe("パック登録", () => {
 
 describe("ピックとパス", () => {
   function dealt(): RoomRecord {
-    let room = run(table(), { type: "set_mode", participantId: people.host, mode: "self" });
+    let room = table();
     const packs = [
       [people.host, [card(11, "H1"), card(12, "H2")]],
       [people.beta, [card(21, "B1"), card(22, "B2")]],
@@ -271,7 +267,7 @@ describe("ピックとパス", () => {
   });
 
   it("手元が空の確定は受け取り待ちになり、届いたパックをすぐ受け取る", () => {
-    let room = run(table(), { type: "set_mode", participantId: people.host, mode: "self" });
+    let room = table();
     room = save(room, people.host, [card(1, "Only")]);
     room = save(room, people.beta, [card(2, "B")]);
     room = save(room, people.gamma, [card(3, "G")]);
@@ -296,7 +292,7 @@ describe("ピックとパス", () => {
   });
 
   it("2 巡目は時計回りに渡し、3 巡が終わると完了する", () => {
-    let room = run(table(), { type: "set_mode", participantId: people.host, mode: "self" });
+    let room = table();
     room = save(room, people.host, [card(1, "H")]);
     room = save(room, people.beta, [card(2, "B")]);
     room = save(room, people.gamma, [card(3, "G")]);
@@ -308,9 +304,9 @@ describe("ピックとパス", () => {
       room = run(room, { type: "confirm_pick", participantId: id });
     }
     expect(room.draft?.round).toBe(2);
-    expect(room.draft?.step).toBe("choose_mode");
+    expect(room.draft?.step).toBe("register");
+    expect(room.draft?.mode).toBe("self");
 
-    room = run(room, { type: "set_mode", participantId: people.host, mode: "self" });
     room = save(room, people.host, [card(11, "H1"), card(12, "H2")]);
     room = save(room, people.beta, [card(21, "B1")]);
     room = save(room, people.gamma, [card(31, "G1")]);

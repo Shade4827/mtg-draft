@@ -145,7 +145,7 @@ describe("追い出し", () => {
     const started = mustRoom(
       applyClientCommand(
         fullLobby(),
-        { type: "start", participantId: ids.host },
+        { type: "start", participantId: ids.host, mode: "self" },
         {
           now: 5,
           random: () => 0,
@@ -165,7 +165,7 @@ describe("席順", () => {
   it("4人未満では開始できない", () => {
     const result = applyClientCommand(
       join(lobby(), ids.beta, "B", 2),
-      { type: "start", participantId: ids.host },
+      { type: "start", participantId: ids.host, mode: "self" },
       { now: 3, random: () => 0 },
     );
     expect(result).toEqual({ ok: false, code: "not_enough_players" });
@@ -174,7 +174,7 @@ describe("席順", () => {
   it("ホスト以外は開始できない", () => {
     const result = applyClientCommand(
       fullLobby(),
-      { type: "start", participantId: ids.beta },
+      { type: "start", participantId: ids.beta, mode: "self" },
       { now: 5, random: () => 0 },
     );
     expect(result).toEqual({ ok: false, code: "not_host" });
@@ -185,7 +185,7 @@ describe("席順", () => {
     let cursor = 0;
     const result = applyClientCommand(
       fullLobby(),
-      { type: "start", participantId: ids.host },
+      { type: "start", participantId: ids.host, mode: "self" },
       {
         now: 5,
         random: () => {
@@ -219,7 +219,7 @@ describe("席順", () => {
     const started = mustRoom(
       applyClientCommand(
         fullLobby(),
-        { type: "start", participantId: ids.host },
+        { type: "start", participantId: ids.host, mode: "self" },
         {
           now: 5,
           random: () => 0.999,
@@ -241,7 +241,7 @@ describe("再接続", () => {
     const started = mustRoom(
       applyClientCommand(
         fullLobby(),
-        { type: "start", participantId: ids.host },
+        { type: "start", participantId: ids.host, mode: "self" },
         {
           now: 5,
           random: () => 0,

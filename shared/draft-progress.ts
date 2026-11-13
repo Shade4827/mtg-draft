@@ -8,7 +8,7 @@ export const MAX_CARD_NAME_LENGTH = 180;
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-export type DraftStep = "choose_mode" | "register" | "pick" | "complete";
+export type DraftStep = "register" | "pick" | "complete";
 export type DraftMode = "self" | "host";
 export type PassDirection = "ccw" | "cw";
 export type PackWarning = "confirmed_count" | "first_pack";
@@ -53,11 +53,9 @@ export type DraftErrorCode =
   | "need_count_confirm"
   | "need_selection"
   | "invalid_card"
-  | "mode_locked"
   | "too_many_packs";
 
 export type DraftClientCommand =
-  | { type: "set_mode"; participantId: string; mode: DraftMode }
   | {
       type: "save_pack";
       participantId: string;
@@ -99,11 +97,11 @@ export interface YourDraftView {
   firstPackCount: number | null;
 }
 
-export function initialDraft(participantIds: readonly string[]): DraftState {
+export function initialDraft(participantIds: readonly string[], mode: DraftMode): DraftState {
   return {
     round: 1,
-    step: "choose_mode",
-    mode: null,
+    step: "register",
+    mode,
     confirmedCount: null,
     firstPackCount: null,
     countSourcePackId: null,
@@ -157,7 +155,6 @@ export function applyDraftCommand(
   },
 ): { ok: true; draft: DraftState } | { ok: false; code: DraftErrorCode } {
   const draft = structuredClone(current);
-  if (input.command.type === "set_mode") return setMode(draft, input);
   if (input.command.type === "save_pack") return savePack(draft, input);
   if (input.command.type === "select_card") return selectCard(draft, input);
   return confirmPick(draft, input);
@@ -206,21 +203,6 @@ export function playerFlags(
     picking: (player?.hand?.length ?? 0) > 0,
     registered,
   };
-}
-
-function setMode(
-  draft: DraftState,
-  input: { actorId: string; hostId: string; command: DraftClientCommand },
-): { ok: true; draft: DraftState } | { ok: false; code: DraftErrorCode } {
-  if (input.command.type !== "set_mode") return { ok: false, code: "wrong_step" };
-  if (input.actorId !== input.hostId) return { ok: false, code: "not_host" };
-  if (draft.step !== "choose_mode" && draft.step !== "register") {
-    return { ok: false, code: "wrong_step" };
-  }
-  if (draft.packs.length > 0) return { ok: false, code: "mode_locked" };
-  draft.mode = input.command.mode;
-  draft.step = "register";
-  return { ok: true, draft };
 }
 
 function savePack(
@@ -385,7 +367,6 @@ function finishRound(draft: DraftState): void {
   if (!idle) return;
   if (draft.round >= ROUND_COUNT) {
     draft.step = "complete";
-    draft.mode = null;
     draft.packs = [];
     for (const player of draft.players) {
       player.waiting = false;
@@ -396,8 +377,7 @@ function finishRound(draft: DraftState): void {
     return;
   }
   draft.round += 1;
-  draft.step = "choose_mode";
-  draft.mode = null;
+  draft.step = "register";
   draft.confirmedCount = null;
   draft.firstPackCount = null;
   draft.countSourcePackId = null;
