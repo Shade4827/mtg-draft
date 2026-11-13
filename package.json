@@ -6,7 +6,7 @@
     "build": "nuxt build",
     "dev": "nuxt dev",
     "generate": "nuxt generate",
-    "preview": "nuxt build && wrangler dev --config .output/server/wrangler.json",
+    "preview": "nuxt build && wrangler dev --config .output/server/wrangler.json --persist-to \"$PWD/.wrangler/state\"",
     "deploy": "nuxt build && wrangler deploy --config .output/server/wrangler.json",
     "cf-typegen": "wrangler types",
     "import-cards": "vpx scripts/import-cards.ts",

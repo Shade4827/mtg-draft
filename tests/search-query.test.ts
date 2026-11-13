@@ -51,10 +51,10 @@ describe("cardSearchQuery", () => {
     expect(inazuma.map((row) => row.name_en)).toEqual(["Lightning Bolt"]);
 
     const bolas = search(db, "ボーラス");
-    expect(bolas.map((row) => row.oracle_id)).toEqual(["oracle-bolas"]);
+    expect(bolas.map((row) => row.oracle_id)).toEqual(["11111111-1111-4111-8111-00000000000b"]);
 
     const face = search(db, "Insectile");
-    expect(face.map((row) => row.oracle_id)).toEqual(["oracle-delver"]);
+    expect(face.map((row) => row.oracle_id)).toEqual(["11111111-1111-4111-8111-000000000005"]);
   });
 });
 

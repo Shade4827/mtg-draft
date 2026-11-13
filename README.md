@@ -94,22 +94,28 @@ curl -s http://localhost:3000/api/health
 
 ルームは SQLite を持つ Durable Object です。`vp run dev` が使う Wrangler の `getPlatformProxy` は、同じ Worker 内の Durable Object を実行しません。カード検索の画面確認は `vp run dev` のままでよく、ルームの作成と WebSocket はビルド後の Worker で確認します。本番の D1 やリモートの Durable Object には繋ぎません。`--remote` は付けません。
 
+カード検索とルームを同じローカル D1 で試すときは、先にフィクスチャを取り込みます。取り込みはリポジトリ直下の `.wrangler/state` に書きます。Wrangler が `/v3` を足すので、パスの末尾には `v3` を付けません。
+
 ```bash
+vp exec wrangler d1 migrations apply mtg-draft --local
+vp run import-cards -- --local --fixture tests/fixtures/scryfall-cards.json
 vp run build
-vp exec wrangler dev --config .output/server/wrangler.json
+vp exec wrangler dev --config .output/server/wrangler.json --persist-to "$PWD/.wrangler/state"
 ```
 
-`vp run preview` は、この2つを続けて実行します。2回目以降で成果物が新しければ、`wrangler dev` だけでも足ります。既定の URL は `http://localhost:8787` です。状態は `.wrangler/` に残ります。カード検索用のローカル D1 をまだ作っていないと、トップにデータベースへ接続できない旨が出ます。ルームの作成には影響しません。
+フィクスチャの `oracle_id` を更新したあとは、同じ取り込みをもう一度実行してから、上の `wrangler dev` を起動します。`--config` が `.output/server/wrangler.json` でも、`--persist-to` はリポジトリ直下の `"$PWD/.wrangler/state"` にします。付けないと永続化先が `.output/server/.wrangler/` になり、空の D1 で `no such table: card_meta` になります。`.output/` はビルドのたびに消えるので、そこへは取り込みません。
+
+`vp run preview` は、ビルドと、同じ `--persist-to` を付けた `wrangler dev` を続けて実行します。2回目以降で成果物が新しければ、`wrangler dev` の行だけでも足ります。既定の URL は `http://localhost:8787` です。ルームの Durable Object もこの `--persist-to` の下に残ります。`.wrangler/` を消すと卓の状態も消え、最初からやり直します。`--remote` は付けません。
 
 1. ブラウザでトップを開き、表示名を入れてルームを作ります。
 2. 表示された URL を、別のブラウザかプライベートウィンドウで開きます。表示名を入れて参加します。4人揃うまで開始ボタンは押せません。
 3. 開始前に、ホストが他の参加者を追い出せます。開始すると席順が決まり、追い出しと新しい参加はできなくなります。
-4. 参加したウィンドウを再読み込みします。同じブラウザなら、保存した ID で戻ります。`.wrangler/` を消すと卓の状態も消え、最初からやり直します。
+4. 参加したウィンドウを再読み込みします。同じブラウザなら、保存した ID で戻ります。
 5. 4 人そろったらホストが登録方法を選んで開始します。各自が登録する方式か、ホストが 4 パックを登録して配る方式かです。選んだ方法は 3 巡とも変わりません。席順はこの開始で決まります。
 6. パックのカードは、カード検索の結果から追加します。検索を試すには、先にローカルのカードデータを入れてください（「カード検索」のフィクスチャ）。最初のパックでは枚数の確認が必要です。4 人分がそろうと、その巡のピックが始まります。
 7. 手元のカードを選んで「確定」します。確定は取り消せません。次の席は受け取り待ちになり、自分のピックを確定したあと、溜まっているパックを受け取ります。1 巡目と 3 巡目は席番号が増える向き、2 巡目は減る向きです。3 巡が終わると、自分のピックだけが表示されます。
 
-本番ビルドの成果物は `.output/` です。`main` と静的アセットのパスは Nitro が `.output/server/wrangler.json` に書きます。ルートの `wrangler.jsonc` には `main` と `assets` を置かないでください。ルートのファイルだけを渡すと Worker の入口が見つかりません。`preview` と `deploy` は、ビルド後に `--config .output/server/wrangler.json` を付けて Wrangler を起動します。
+本番ビルドの成果物は `.output/` です。`main` と静的アセットのパスは Nitro が `.output/server/wrangler.json` に書きます。ルートの `wrangler.jsonc` には `main` と `assets` を置かないでください。ルートのファイルだけを渡すと Worker の入口が見つかりません。`preview` と `deploy` は、ビルド後に `--config .output/server/wrangler.json` を付けて Wrangler を起動します。`preview` は、ローカル D1 を共有するため `--persist-to "$PWD/.wrangler/state"` も付けます。
 
 ローカルで Workers ランタイムを使う場合は `vp run preview` です。カード検索だけなら `vp run dev` の方が短いです。ルームは上の手順です。
 
@@ -198,7 +204,7 @@ vp run import-cards -- --local --fixture tests/fixtures/scryfall-cards.json
 vp run dev
 ```
 
-`--local` は `.wrangler/state/v3` に書きます。開発サーバと同じ場所です。`--remote` を付けない限り本番には書きません。
+`--local` はリポジトリ直下の `.wrangler/state` を渡し、Wrangler が `/v3` を足して `.wrangler/state/v3` に書きます。`vp run dev` のカード検索はこの場所を読みます。ルームの確認は `vp run dev` ではなく、上の「ルームをローカルで試す」にある `wrangler dev --persist-to "$PWD/.wrangler/state"` を使います。`--remote` を付けない限り本番には書きません。
 
 ### 定期更新
 
