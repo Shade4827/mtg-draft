@@ -10,5 +10,5 @@
     "lib": ["ESNext"],
     "noUncheckedIndexedAccess": true
   },
-  "include": ["./room-object.ts"]
+  "include": ["./room-object.ts", "./room-session.ts"]
 }

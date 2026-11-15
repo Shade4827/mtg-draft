@@ -478,6 +478,129 @@ function normalizeCards(values: unknown[], reserved: ReadonlySet<string>): Physi
   return cards;
 }
 
+// 保存したドラフトを、登録時と同じカード規則で読み戻す。
+export function parseStoredDraft(value: unknown): DraftState | null {
+  if (!value || typeof value !== "object") return null;
+  const record = value as Record<string, unknown>;
+  const round = record.round;
+  const step = record.step;
+  const mode = record.mode;
+  if (round !== 1 && round !== 2 && round !== 3) return null;
+  if (step !== "register" && step !== "pick" && step !== "complete") return null;
+  if (mode !== null && mode !== "self" && mode !== "host") return null;
+  const confirmedCount = optionalCount(record.confirmedCount);
+  const firstPackCount = optionalCount(record.firstPackCount);
+  const countSourcePackId = optionalId(record.countSourcePackId);
+  if (confirmedCount === undefined || firstPackCount === undefined) return null;
+  if (countSourcePackId === undefined) return null;
+  const packs = parsePacks(record.packs);
+  const players = parsePlayers(record.players);
+  if (!packs || !players) return null;
+  return {
+    round,
+    step,
+    mode,
+    confirmedCount,
+    firstPackCount,
+    countSourcePackId,
+    packs,
+    players,
+  };
+}
+
+function optionalCount(value: unknown): number | null | undefined {
+  if (value === null) return null;
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 0) return undefined;
+  return value;
+}
+
+function optionalId(value: unknown): string | null | undefined {
+  if (value === null) return null;
+  if (typeof value !== "string" || !UUID_PATTERN.test(value)) return undefined;
+  return value;
+}
+
+function parsePacks(value: unknown): RegisteredPack[] | null {
+  if (!Array.isArray(value)) return null;
+  const packs: RegisteredPack[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object") return null;
+    const record = item as Record<string, unknown>;
+    const packId = optionalId(record.packId);
+    const ownerParticipantId = optionalId(record.ownerParticipantId);
+    if (typeof packId !== "string" || ownerParticipantId === undefined) return null;
+    const cards = parseCardList(record.cards);
+    const warnings = parseWarnings(record.warnings);
+    if (!cards || !warnings) return null;
+    packs.push({ packId, ownerParticipantId, cards, warnings });
+  }
+  return packs;
+}
+
+function parseWarnings(value: unknown): PackWarning[] | null {
+  if (!Array.isArray(value)) return null;
+  const warnings: PackWarning[] = [];
+  for (const item of value) {
+    if (item !== "confirmed_count" && item !== "first_pack") return null;
+    warnings.push(item);
+  }
+  return warnings;
+}
+
+function parsePlayers(value: unknown): DraftPlayer[] | null {
+  if (!Array.isArray(value)) return null;
+  const players: DraftPlayer[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object") return null;
+    const record = item as Record<string, unknown>;
+    const participantId = optionalId(record.participantId);
+    const selectedCardId = optionalId(record.selectedCardId);
+    if (typeof participantId !== "string" || selectedCardId === undefined) return null;
+    if (typeof record.waiting !== "boolean") return null;
+    const pool = parseCardList(record.pool);
+    const queue = parseQueue(record.queue);
+    if (!pool || !queue) return null;
+    let hand: PhysicalCard[] | null;
+    if (record.hand === null) hand = null;
+    else {
+      const parsed = parseCardList(record.hand);
+      if (!parsed) return null;
+      hand = parsed;
+    }
+    players.push({
+      participantId,
+      waiting: record.waiting,
+      selectedCardId,
+      pool,
+      hand,
+      queue,
+    });
+  }
+  return players;
+}
+
+function parseQueue(value: unknown): PhysicalCard[][] | null {
+  if (!Array.isArray(value)) return null;
+  const queue: PhysicalCard[][] = [];
+  for (const item of value) {
+    const cards = parseCardList(item);
+    if (!cards) return null;
+    queue.push(cards);
+  }
+  return queue;
+}
+
+function parseCardList(value: unknown): PhysicalCard[] | null {
+  if (!Array.isArray(value)) return null;
+  const cards: PhysicalCard[] = [];
+  for (const item of value) {
+    const card = normalizeCard(item);
+    if (!card) return null;
+    cards.push(card);
+  }
+  return cards;
+}
+
 function normalizeCard(value: unknown): PhysicalCard | null {
   if (!value || typeof value !== "object") return null;
   const record = value as Record<string, unknown>;

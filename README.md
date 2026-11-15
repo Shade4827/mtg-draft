@@ -4,7 +4,7 @@
 
 公開先は Cloudflare Workers 上の [draft.shade4827.net](https://draft.shade4827.net) です。個人サイト [shade4827.net](https://github.com/Shade4827/shade4827.net) とは別の Worker にします。
 
-いま入っているのは **ステップ 1（基盤）**、**ステップ 2（カード検索）**、ルームの作成・参加・席順、それにパック登録とピック・パスです。トップページでカード名を検索でき、ルームを作れます。疎通確認用の `GET /api/health` もあります。仕様は [docs/draft-room.md](docs/draft-room.md) です。
+いま入っているのは **ステップ 1（基盤）**、**ステップ 2（カード検索）**、ルームの作成・参加・席順、パック登録とピック・パス、それにドラフト状態の永続化と期限後の削除です。トップページでカード名を検索でき、ルームを作れます。疎通確認用の `GET /api/health` もあります。仕様は [docs/draft-room.md](docs/draft-room.md) です。
 
 ## 技術スタック
 
@@ -116,6 +116,8 @@ vp exec wrangler dev --config .output/server/wrangler.json --persist-to "$PWD/.w
 5. 4 人そろったらホストが登録方法を選んで開始します。各自が登録する方式か、ホストが 4 パックを登録して配る方式かです。選んだ方法は 3 巡とも変わりません。席順はこの開始で決まります。
 6. パックのカードは、カード検索の結果から追加します。検索を試すには、先にローカルのカードデータを入れてください（「カード検索」のフィクスチャ）。最初のパックでは枚数の確認が必要です。4 人分がそろうと、その巡のピックが始まります。
 7. 手元のカードを選んで「確定」します。確定は取り消せません。次の席は受け取り待ちになり、自分のピックを確定したあと、溜まっているパックを受け取ります。1 巡目と 3 巡目は席番号が増える向き、2 巡目は減る向きです。3 巡が終わると、自分のピックだけが表示されます。
+
+再読み込み、切断、別タブでも、サーバに卓が残っていれば最後の状態が届きます。未開始、進行中、3 巡が終わったあと、どの卓も最後の操作から 24 時間で Durable Object のストレージが消え、それ以降は最初からやり直します。待っている間のポーリングはありません。期間の詳細は [docs/draft-room.md](docs/draft-room.md) の「実装で置いたこと」です。
 
 本番ビルドの成果物は `.output/` です。`main` と静的アセットのパスは Nitro が `.output/server/wrangler.json` に書きます。ルートの `wrangler.jsonc` には `main` と `assets` を置かないでください。ルートのファイルだけを渡すと Worker の入口が見つかりません。`preview` と `deploy` は、ビルド後に `--config .output/server/wrangler.json` を付けて Wrangler を起動します。`preview` は、ローカル D1 を共有するため `--persist-to "$PWD/.wrangler/state"` も付けます。
 
@@ -269,7 +271,7 @@ vp run dev
 1. **基盤**。Nuxt、TypeScript、Vite+、Cloudflare Workers 向けの Nitro 設定、トップページ。
 2. **Scryfall Bulk Data によるカード検索。** 実装済み。ライブ API は取り込まず、All Cards を D1 に載せて検索する。詳細は「カード検索」。
 3. **Durable Objects のルームとピック / パス同期。** 作成、参加、席順、パック登録、ピックとパス、再接続まで実装済み。仕様は [docs/draft-room.md](docs/draft-room.md)。1 ルーム = 1 つの Durable Object。
-4. **SQLite への永続化と Hibernation。** ルームとドラフトの状態は SQLite Durable Object に置き、待機中は Hibernation に入る。再接続では行を更新しません。
+4. **ドラフト状態の永続化と Hibernation。** 実装済み。進行状態は SQLite から戻り、再接続では行を更新しない。終わった卓と放置された卓はアラームでストレージを消す。期間は [docs/draft-room.md](docs/draft-room.md) の「実装で置いたこと」。
 5. **UI の仕上げ。** カードグリッド、タイマー、座席など。
 
 後回しにするもの: OCR、デジタルパック生成、本格的な認証、Socket.IO。ホスティングの第一候補は Cloudflare Workers のままです。
