@@ -50,7 +50,7 @@ describe("local D1 import", () => {
 
       const bolt = await query(
         persistTo,
-        "SELECT name_en, name_ja, set_code FROM cards_b WHERE oracle_id = 'oracle-bolt'",
+        "SELECT name_en, name_ja, set_code FROM cards_b WHERE oracle_id = '11111111-1111-4111-8111-000000000001'",
       );
       expect(bolt).toEqual([{ name_en: "Lightning Bolt", name_ja: "稲妻", set_code: "clu" }]);
 

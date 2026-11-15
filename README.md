@@ -4,7 +4,7 @@
 
 公開先は Cloudflare Workers 上の [draft.shade4827.net](https://draft.shade4827.net) です。個人サイト [shade4827.net](https://github.com/Shade4827/shade4827.net) とは別の Worker にします。
 
-いま入っているのは **ステップ 1（基盤）**、**ステップ 2（カード検索）**、それにルームの作成・参加・席順・再接続です。トップページでカード名を検索でき、ルームを作れます。疎通確認用の `GET /api/health` もあります。ピックとパスの進行はまだ実装していません。仕様は [docs/draft-room.md](docs/draft-room.md) です。
+いま入っているのは **ステップ 1（基盤）**、**ステップ 2（カード検索）**、ルームの作成・参加・席順、それにパック登録とピック・パスです。トップページでカード名を検索でき、ルームを作れます。疎通確認用の `GET /api/health` もあります。仕様は [docs/draft-room.md](docs/draft-room.md) です。
 
 ## 技術スタック
 
@@ -96,21 +96,28 @@ curl -s http://localhost:3000/api/health
 
 ルームは SQLite を持つ Durable Object です。`vp run dev` が使う Wrangler の `getPlatformProxy` は、同じ Worker 内の Durable Object を実行しません。カード検索の画面確認は `vp run dev` のままでよく、ルームの作成と WebSocket はビルド後の Worker で確認します。本番の D1 やリモートの Durable Object には繋ぎません。`--remote` は付けません。
 
+カード検索とルームを同じローカル D1 で試すときは、先にフィクスチャを取り込みます。取り込みはリポジトリ直下の `.wrangler/state` に書きます。Wrangler が `/v3` を足すので、パスの末尾には `v3` を付けません。
+
 ```bash
+vp exec wrangler d1 migrations apply mtg-draft --local
+vp run import-cards -- --local --fixture tests/fixtures/scryfall-cards.json
 vp run build
-vp exec wrangler dev --config .output/server/wrangler.json
+vp exec wrangler dev --config .output/server/wrangler.json --persist-to "$PWD/.wrangler/state"
 ```
 
-`vp run preview` は、この2つを続けて実行します。2回目以降で成果物が新しければ、`wrangler dev` だけでも足ります。既定の URL は `http://localhost:8787` です。状態は `.wrangler/` に残ります。カード検索用のローカル D1 をまだ作っていないと、トップにデータベースへ接続できない旨が出ます。ルームの作成には影響しません。
+フィクスチャの `oracle_id` を更新したあとは、同じ取り込みをもう一度実行してから、上の `wrangler dev` を起動します。`--config` が `.output/server/wrangler.json` でも、`--persist-to` はリポジトリ直下の `"$PWD/.wrangler/state"` にします。付けないと永続化先が `.output/server/.wrangler/` になり、空の D1 で `no such table: card_meta` になります。`.output/` はビルドのたびに消えるので、そこへは取り込みません。
+
+`vp run preview` は、ビルドと、同じ `--persist-to` を付けた `wrangler dev` を続けて実行します。2回目以降で成果物が新しければ、`wrangler dev` の行だけでも足ります。既定の URL は `http://localhost:8787` です。ルームの Durable Object もこの `--persist-to` の下に残ります。`.wrangler/` を消すと卓の状態も消え、最初からやり直します。`--remote` は付けません。
 
 1. ブラウザでトップを開き、表示名を入れてルームを作ります。
 2. 表示された URL を、別のブラウザかプライベートウィンドウで開きます。表示名を入れて参加します。4人揃うまで開始ボタンは押せません。
 3. 開始前に、ホストが他の参加者を追い出せます。開始すると席順が決まり、追い出しと新しい参加はできなくなります。
-4. 参加したウィンドウを再読み込みします。同じブラウザなら、保存した ID で戻ります。`.wrangler/` を消すと卓の状態も消え、最初からやり直します。
+4. 参加したウィンドウを再読み込みします。同じブラウザなら、保存した ID で戻ります。
+5. 4 人そろったらホストが登録方法を選んで開始します。各自が登録する方式か、ホストが 4 パックを登録して配る方式かです。選んだ方法は 3 巡とも変わりません。席順はこの開始で決まります。
+6. パックのカードは、カード検索の結果から追加します。検索を試すには、先にローカルのカードデータを入れてください（「カード検索」のフィクスチャ）。最初のパックでは枚数の確認が必要です。4 人分がそろうと、その巡のピックが始まります。
+7. 手元のカードを選んで「確定」します。確定は取り消せません。次の席は受け取り待ちになり、自分のピックを確定したあと、溜まっているパックを受け取ります。1 巡目と 3 巡目は席番号が増える向き、2 巡目は減る向きです。3 巡が終わると、自分のピックだけが表示されます。
 
-ピックとパスの画面は、まだありません。
-
-本番ビルドの成果物は `.output/` です。`main` と静的アセットのパスは Nitro が `.output/server/wrangler.json` に書きます。ルートの `wrangler.jsonc` には `main` と `assets` を置かないでください。ルートのファイルだけを渡すと Worker の入口が見つかりません。`preview` と `deploy` は、ビルド後に `--config .output/server/wrangler.json` を付けて Wrangler を起動します。
+本番ビルドの成果物は `.output/` です。`main` と静的アセットのパスは Nitro が `.output/server/wrangler.json` に書きます。ルートの `wrangler.jsonc` には `main` と `assets` を置かないでください。ルートのファイルだけを渡すと Worker の入口が見つかりません。`preview` と `deploy` は、ビルド後に `--config .output/server/wrangler.json` を付けて Wrangler を起動します。`preview` は、ローカル D1 を共有するため `--persist-to "$PWD/.wrangler/state"` も付けます。
 
 ローカルで Workers ランタイムを使う場合は `vp run preview` です。カード検索だけなら `vp run dev` の方が短いです。ルームは上の手順です。
 
@@ -199,7 +206,7 @@ vp run import-cards -- --local --fixture tests/fixtures/scryfall-cards.json
 vp run dev
 ```
 
-`--local` は `.wrangler/state/v3` に書きます。開発サーバと同じ場所です。`--remote` を付けない限り本番には書きません。
+`--local` はリポジトリ直下の `.wrangler/state` を渡し、Wrangler が `/v3` を足して `.wrangler/state/v3` に書きます。`vp run dev` のカード検索はこの場所を読みます。ルームの確認は `vp run dev` ではなく、上の「ルームをローカルで試す」にある `wrangler dev --persist-to "$PWD/.wrangler/state"` を使います。`--remote` を付けない限り本番には書きません。
 
 ### 定期更新
 
@@ -261,8 +268,8 @@ vp run dev
 
 1. **基盤**。Nuxt、TypeScript、Vite+、Cloudflare Workers 向けの Nitro 設定、トップページ。
 2. **Scryfall Bulk Data によるカード検索。** 実装済み。ライブ API は取り込まず、All Cards を D1 に載せて検索する。詳細は「カード検索」。
-3. **Durable Objects のルームとピック / パス同期。** 作成、参加、開始前の追い出し、開始時の席順、再接続まで実装済み。仕様は [docs/draft-room.md](docs/draft-room.md)。1 ルーム = 1 つの Durable Object。ピックとパスの進行は未実装。
-4. **SQLite への永続化と Hibernation。** ルームの状態は SQLite Durable Object に置き、待機中は Hibernation に入る。ピックの保存は次の段階。
+3. **Durable Objects のルームとピック / パス同期。** 作成、参加、席順、パック登録、ピックとパス、再接続まで実装済み。仕様は [docs/draft-room.md](docs/draft-room.md)。1 ルーム = 1 つの Durable Object。
+4. **SQLite への永続化と Hibernation。** ルームとドラフトの状態は SQLite Durable Object に置き、待機中は Hibernation に入る。再接続では行を更新しません。
 5. **UI の仕上げ。** カードグリッド、タイマー、座席など。
 
 後回しにするもの: OCR、デジタルパック生成、本格的な認証、Socket.IO。ホスティングの第一候補は Cloudflare Workers のままです。
