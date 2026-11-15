@@ -478,7 +478,7 @@ function normalizeCards(values: unknown[], reserved: ReadonlySet<string>): Physi
   return cards;
 }
 
-// SQLite に置いた JSON を、書いたときと同じカード規則で読み戻す。
+// 保存したドラフトを、登録時と同じカード規則で読み戻す。
 export function parseStoredDraft(value: unknown): DraftState | null {
   if (!value || typeof value !== "object") return null;
   const record = value as Record<string, unknown>;

@@ -21,7 +21,7 @@ import { ROOM_RETENTION_MS, SCHEMA_VERSION } from "../shared/room-retention";
 
 const MAX_MESSAGE_CHARS = 48_000;
 
-// WebSocket.OPEN と同じ。テストのソケットもこの値で開いていることを表す。
+// 開いているソケットの readyState。WebSocket.OPEN と同じ。
 const SOCKET_OPEN = 1;
 
 export type SqlValue = string | number | null;
@@ -85,7 +85,7 @@ export class RoomSession {
     });
   }
 
-  // アラームが無い既存ルームへ、保存してある期限を付け直す。同じ時刻なら書き込まない。
+  // 保存してある期限にアラームを合わせる。同じ時刻なら書き込まない。
   async ensureAlarm(): Promise<void> {
     const cleanupAt = this.deadline();
     if (cleanupAt == null) return;
@@ -121,7 +121,7 @@ export class RoomSession {
       return;
     }
     this.tellSocketsGone();
-    // compatibility_date が 2026-02-24 より前だと deleteAll はアラームを消さない。
+    // deleteAll だけではアラームが残ることがあるので、先に消す。
     await this.store.deleteAlarm();
     await this.store.deleteAll();
   }
@@ -205,7 +205,7 @@ export class RoomSession {
     );
   }
 
-  // v0 は meta も activity 列も無い。列を足し、JSON はそのまま残す。
+  // 期限の列を足す。ドラフトの JSON は変えない。
   private migrateToV1(now: number): void {
     this.ensureColumn(
       "activity_at",

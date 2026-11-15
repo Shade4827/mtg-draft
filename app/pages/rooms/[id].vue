@@ -91,7 +91,7 @@ function connect(): void {
   });
   next.addEventListener("close", (event) => {
     if (socket === next) socket = null;
-    // ページを離れたあとの close では、表示を更新しない。
+    // 離脱または追い出しのあとは、表示を更新しない。
     if (stopped || kicked) return;
     const outcome = applyRoomSocketClose(connection(), event.code);
     commit(outcome.state);
