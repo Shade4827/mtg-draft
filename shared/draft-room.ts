@@ -28,6 +28,12 @@ export const PLAYER_COUNT = 4;
 // 仕様に長さは無い。空文字と過大な入力だけを落とすための上限。
 export const MAX_DISPLAY_NAME_LENGTH = 40;
 
+// 追い出し。メッセージが落ちても、このコードで再接続を止める。
+export const KICKED_CLOSE_CODE = 4001;
+
+// 保持期限が切れてストレージを消した。状態は残っていない。
+export const ROOM_EXPIRED_CLOSE_CODE = 4002;
+
 const PARTICIPANT_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export type Phase = "lobby" | "started";

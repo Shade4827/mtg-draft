@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { passTargetSeat } from "../shared/draft-progress";
+import { parseStoredDraft, passTargetSeat } from "../shared/draft-progress";
 import {
   applyClientCommand,
   type ClientCommand,
@@ -323,5 +323,30 @@ describe("ピックとパス", () => {
     const view = roomView(room, people.host);
     const parsed = parseServerEvent({ type: "state", room: view });
     expect(parsed?.type).toBe("state");
+  });
+
+  it("保存した JSON は同じドラフトに戻り、oracle_id の UUID は緩まない", () => {
+    let room = table("host");
+    room = save(room, people.host, [card(1, "A"), card(2, "B")]);
+    room = save(room, people.host, [card(3, "C")]);
+    expect(room.draft?.packs[1]?.warnings).toEqual(["confirmed_count", "first_pack"]);
+    expect(parseStoredDraft(JSON.parse(JSON.stringify(room.draft)))).toEqual(room.draft);
+
+    room = dealt();
+    const hand = room.draft?.players.find((player) => player.participantId === people.host)?.hand;
+    const picked = hand?.[0];
+    if (!picked) throw new Error("hand");
+    room = run(room, { type: "select_card", participantId: people.host, cardId: picked.cardId });
+    room = run(room, { type: "confirm_pick", participantId: people.host });
+    expect(parseStoredDraft(JSON.parse(JSON.stringify(room.draft)))).toEqual(room.draft);
+
+    const broken = structuredClone(room.draft);
+    const poolCard = broken?.players.find((player) => player.participantId === people.host)
+      ?.pool[0];
+    if (!broken || !poolCard) throw new Error("pool");
+    poolCard.oracleId = poolCard.oracleId.toUpperCase();
+    expect(parseStoredDraft(broken)).toBeNull();
+    poolCard.oracleId = "not-a-uuid";
+    expect(parseStoredDraft(broken)).toBeNull();
   });
 });

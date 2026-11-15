@@ -6,11 +6,16 @@ import {
   normalizeDisplayName,
   parseServerEvent,
   PLAYER_COUNT,
-  type RoomErrorCode,
-  type RoomView,
   type ServerEvent,
 } from "#shared/draft-room";
 import { loadParticipantId } from "#shared/participant-id";
+import {
+  applyRoomServerEvent,
+  applyRoomSocketClose,
+  roomErrorMessage,
+  type RoomConnectionState,
+  type RoomPresence,
+} from "#shared/room-connection";
 import { pageTitle, site } from "#shared/site";
 
 const route = useRoute();
@@ -24,19 +29,8 @@ useHead({
   htmlAttrs: { lang: "ja" },
 });
 
-type Presence =
-  | "connecting"
-  | "reconnecting"
-  | "need_name"
-  | "in_room"
-  | "kicked"
-  | "room_gone"
-  | "room_started"
-  | "room_full"
-  | "invalid";
-
-const presence = ref<Presence>(roomId.value ? "connecting" : "invalid");
-const room = ref<RoomView | null>(null);
+const presence = ref<RoomPresence>(roomId.value ? "connecting" : "invalid");
+const room = ref<RoomConnectionState["room"]>(null);
 const participantId = ref("");
 const nameInput = ref("");
 const actionError = ref("");
@@ -95,10 +89,13 @@ function connect(): void {
     const message = parseServerEvent(payload);
     if (message) applyEvent(message);
   });
-  next.addEventListener("close", () => {
+  next.addEventListener("close", (event) => {
     if (socket === next) socket = null;
+    // ページを離れたあとの close では、表示を更新しない。
     if (stopped || kicked) return;
-    if (presence.value === "in_room") presence.value = "reconnecting";
+    const outcome = applyRoomSocketClose(connection(), event.code);
+    commit(outcome.state);
+    if (!outcome.retry) return;
     const delay = Math.min(8_000, 1_000 * 2 ** attempt);
     attempt += 1;
     retryTimer = setTimeout(connect, delay);
@@ -118,7 +115,7 @@ function sendHello(): void {
 function submitName(): void {
   const displayName = normalizeDisplayName(nameInput.value);
   if (!displayName) {
-    actionError.value = "表示名は1文字以上40文字以内にしてください。";
+    actionError.value = roomErrorMessage("invalid_name");
     return;
   }
   pendingName = displayName;
@@ -161,76 +158,33 @@ function send(command: {
   socket.send(JSON.stringify(command));
 }
 
-function applyEvent(event: ServerEvent): void {
-  if (event.type === "state") {
-    room.value = event.room;
-    presence.value = "in_room";
-    actionError.value = "";
-    pendingName = null;
-    const self = event.room.participants.find(
-      (participant) => participant.participantId === participantId.value,
-    );
-    if (self) nameInput.value = self.displayName;
-    return;
-  }
-  if (event.type === "kicked") {
-    kicked = true;
-    room.value = null;
-    presence.value = "kicked";
-    socket?.close();
-    return;
-  }
-  actionError.value = errorMessage(event.code);
-  if (event.code === "need_name") {
-    presence.value = "need_name";
-    return;
-  }
-  if (room.value) return;
-  if (event.code === "room_gone") presence.value = "room_gone";
-  else if (event.code === "room_started") presence.value = "room_started";
-  else if (event.code === "room_full") presence.value = "room_full";
-  if (event.code === "room_gone" || event.code === "room_started" || event.code === "room_full") {
-    stopped = true;
-    socket?.close();
-  }
+function connection(): RoomConnectionState {
+  return {
+    presence: presence.value,
+    room: room.value,
+    actionError: actionError.value,
+    stopped,
+    kicked,
+    pendingName,
+    nameInput: nameInput.value,
+  };
 }
 
-function errorMessage(code: RoomErrorCode): string {
-  switch (code) {
-    case "invalid_name":
-    case "need_name":
-      return "表示名は1文字以上40文字以内にしてください。";
-    case "invalid_participant":
-      return "参加者の識別子が不正です。ページを読み込み直してください。";
-    case "room_gone":
-      return "このルームは残っていません。最初からやり直してください。";
-    case "room_full":
-      return "満員です。4人までです。";
-    case "room_started":
-      return "開始後は参加できません。";
-    case "not_host":
-      return "ホストだけが実行できます。";
-    case "not_in_room":
-      return "参加者ではありません。";
-    case "cannot_kick_host":
-      return "ホストは追い出せません。";
-    case "not_enough_players":
-      return "4人揃うまで開始できません。";
-    case "already_started":
-      return "すでに開始しています。";
-    case "wrong_step":
-      return "いまはその操作ができません。";
-    case "need_count_confirm":
-      return "枚数を確認してから登録してください。";
-    case "need_selection":
-      return "カードを選んでから確定してください。";
-    case "invalid_card":
-      return "登録できないカードです。";
-    case "too_many_packs":
-      return "この巡のパックは4つまでです。";
-    default:
-      return "操作できませんでした。";
-  }
+function commit(next: RoomConnectionState): void {
+  presence.value = next.presence;
+  room.value = next.room;
+  actionError.value = next.actionError;
+  stopped = next.stopped;
+  kicked = next.kicked;
+  pendingName = next.pendingName;
+  nameInput.value = next.nameInput;
+}
+
+function applyEvent(event: ServerEvent): void {
+  const current = connection();
+  const next = applyRoomServerEvent(current, event, participantId.value);
+  commit(next);
+  if ((next.stopped && !current.stopped) || (next.kicked && !current.kicked)) socket?.close();
 }
 
 async function copyUrl(): Promise<void> {
