@@ -64,25 +64,41 @@ Vite+ は Vite 8 / Rolldown を Nuxt のバンドラとして使います。Nuxt
 
 `vp dev` と `vp build` は **Vite 本体**の開発サーバと本番ビルドです。Nuxt アプリの起動や Workers 向けビルドにはなりません。開発とビルドは、必ず `vp run dev` と `vp run build` を使います。中身は `nuxt dev` と `nuxt build` です。
 
-| やりたいこと                         | コマンド               |
-| ------------------------------------ | ---------------------- |
-| 依存関係のインストール               | `vp install`           |
-| 開発サーバ                           | `vp run dev`           |
-| Workers 向け本番ビルド               | `vp run build`         |
-| ビルド結果を Wrangler でローカル確認 | `vp run preview`       |
-| フォーマット + リント + 型チェック   | `vp check`             |
-| リントのみ                           | `vp lint`              |
-| フォーマットのみ                     | `vp fmt`               |
-| ユニットテスト（Vitest）             | `vp test`              |
-| フォーマットとリントの自動修正       | `vp check --fix`       |
-| デプロイ                             | `vp run deploy`        |
-| カードデータの取り込み               | `vp run import-cards`  |
-| 依存パッケージの追加                 | `vp add` / `vp add -D` |
-| 依存パッケージの削除                 | `vp remove`            |
+| やりたいこと                         | コマンド                 |
+| ------------------------------------ | ------------------------ |
+| 依存関係のインストール               | `vp install`             |
+| 開発サーバ                           | `vp run dev`             |
+| Workers 向け本番ビルド               | `vp run build`           |
+| ビルド結果を Wrangler でローカル確認 | `vp run preview`         |
+| フォーマット + リント + 型チェック   | `vp check`               |
+| リントのみ                           | `vp lint`                |
+| フォーマットのみ                     | `vp fmt`                 |
+| ユニットテスト（Vitest）             | `vp test`                |
+| 画面状態の一覧（Storybook）          | `vp run storybook`       |
+| Storybook の静的ビルド               | `vp run build-storybook` |
+| フォーマットとリントの自動修正       | `vp check --fix`         |
+| デプロイ                             | `vp run deploy`          |
+| カードデータの取り込み               | `vp run import-cards`    |
+| 依存パッケージの追加                 | `vp add` / `vp add -D`   |
+| 依存パッケージの削除                 | `vp remove`              |
 
-プルリクエストと `main` への push では、GitHub Actions（`.github/workflows/ci.yml`）が Ubuntu 上で `vp check`、`vp lint`、`vp test` を実行します。結果はプルリクエストの Checks に出ます。同じプルリクエストへ新しい push があると、進行中の古い実行はキャンセルされます。デプロイ、リモートの D1、カード取り込みはこのワークフローでは走りません。
+プルリクエストと `main` への push では、GitHub Actions（`.github/workflows/ci.yml`）が Ubuntu 上で `vp check`、`vp lint`、`vp test`、`vp run build-storybook` を実行します。結果はプルリクエストの Checks に出ます。同じプルリクエストへ新しい push があると、進行中の古い実行はキャンセルされます。デプロイ、リモートの D1、カード取り込み、Storybook の公開はこのワークフローでは走りません。
 
 `vp` が PATH に無いときは、上のグローバル CLI を入れるか、インストール後の `./node_modules/.bin/vp` を使います。パッケージの操作に pnpm を直接呼ぶ必要はありません。Vite+ が下で pnpm を実行します。
+
+## 画面の状態を Storybook で見る
+
+WebSocket や複数のブラウザを使わず、トップとルームの各状態を見るには Storybook を使います。表示は props を受け取るコンポーネントに分かれていて、接続とカード検索はページ側のままです。
+
+```bash
+vp run storybook
+```
+
+ブラウザで `http://localhost:6006` を開きます。ツールバーの viewport から、iPhone などのスマホ幅に切り替えられます。
+
+新しい状態を足すときは `stories/` に story を追加します。モックは `stories/fixtures.ts` に、`shared/` の型へ合わせて置きます。`oracleId` や参加者 ID は UUID にします。トップは `HomeScreen` の args、ルームは `roomStory` に接続状態と、必要なときだけ `DraftBoardView` の状態を渡します。サイドバーの名前は story の `name` に文字列で書きます。接続や検索の処理は story から呼びません。表示用の型は `app/display/` にあります。
+
+静的ファイルは `vp run build-storybook` で `storybook-static/` に出ます。このディレクトリはコミットしません。Storybook は Nuxt のモジュールではないので、Workers の本番ビルドには入りません。公開やデプロイはしません。
 
 開発中の疎通確認:
 
@@ -129,6 +145,8 @@ vp exec wrangler dev --config .output/server/wrangler.json --persist-to "$PWD/.w
 
 ```
 docs/                ルームとドラフトの仕様
+.storybook/          Storybook の設定。アプリのビルドには入らない
+stories/             画面状態の story とモック
 app/                 Nuxt の UI。トップページとルーム
 server/api/          Nitro のサーバールート。health、カード検索、ルーム作成
 server/utils/        D1 と Durable Object へアクセスするサーバ専用の関数
@@ -149,7 +167,7 @@ AGENTS.md            エージェント向けの言語規則とコマンド
 .cursor/rules/       Cursor に常時適用する言語規則
 ```
 
-生成物の `.nuxt/`、`.output/`、`.wrangler/` はコミットしません。
+生成物の `.nuxt/`、`.output/`、`.wrangler/`、`storybook-static/` はコミットしません。
 
 ## カード検索
 

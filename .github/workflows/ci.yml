@@ -1,4 +1,4 @@
-# プルリクエストと main への push で、フォーマット、リント、型チェック、テストを実行する。
+# プルリクエストと main への push で、フォーマット、リント、型チェック、テスト、Storybook のビルドを実行する。
 # デプロイ、リモート D1、カード取り込みはしない。
 name: チェックとテスト
 
@@ -67,3 +67,6 @@ jobs:
 
       - name: テスト
         run: vp test
+
+      - name: Storybook のビルド
+        run: vp run build-storybook
