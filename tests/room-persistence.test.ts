@@ -8,12 +8,7 @@ import {
   type RoomView,
   type ServerEvent,
 } from "../shared/draft-room";
-import {
-  ACTIVE_DRAFT_RETENTION_MS,
-  COMPLETE_RETENTION_MS,
-  LOBBY_RETENTION_MS,
-  retentionMs,
-} from "../shared/room-retention";
+import { ROOM_RETENTION_MS } from "../shared/room-retention";
 import { RoomSession, type RoomSocket, type SqlValue } from "../worker/room-session";
 
 const people = {
@@ -189,15 +184,8 @@ function stateJson(store: SqliteRoomStore): string | null {
 }
 
 describe("保持期限", () => {
-  it("未開始は 24 時間、進行中は 7 日、終了後は 48 時間", () => {
-    expect(retentionMs("lobby", null)).toBe(24 * 60 * 60 * 1000);
-    expect(retentionMs("started", null)).toBe(7 * 24 * 60 * 60 * 1000);
-    expect(retentionMs("started", "register")).toBe(ACTIVE_DRAFT_RETENTION_MS);
-    expect(retentionMs("started", "pick")).toBe(ACTIVE_DRAFT_RETENTION_MS);
-    expect(retentionMs("started", "complete")).toBe(COMPLETE_RETENTION_MS);
-    expect(LOBBY_RETENTION_MS).toBe(24 * 60 * 60 * 1000);
-    expect(ACTIVE_DRAFT_RETENTION_MS).toBe(7 * 24 * 60 * 60 * 1000);
-    expect(COMPLETE_RETENTION_MS).toBe(48 * 60 * 60 * 1000);
+  it("未開始も進行中も終了後も、最後の変更から 24 時間", () => {
+    expect(ROOM_RETENTION_MS).toBe(24 * 60 * 60 * 1000);
   });
 });
 
@@ -222,7 +210,7 @@ describe("Durable Object の SQLite", () => {
     const session = h.open();
     await boot(session);
     await session.create({ participantId: people.host, displayName: "ホスト" });
-    expect(cleanupAt(h.store)).toBe(h.clock.now + LOBBY_RETENTION_MS);
+    expect(cleanupAt(h.store)).toBe(h.clock.now + ROOM_RETENTION_MS);
     expect(h.store.alarmWrites).toBe(1);
 
     const host = new FakeSocket();
@@ -236,21 +224,21 @@ describe("Durable Object の SQLite", () => {
 
     h.clock.now += 60_000;
     await session.handleMessage(host, hello(people.host, "別名"));
-    expect(cleanupAt(h.store)).toBe(1_700_000_000_000 + LOBBY_RETENTION_MS);
+    expect(cleanupAt(h.store)).toBe(1_700_000_000_000 + ROOM_RETENTION_MS);
     expect(lastState(host).participants[0]?.displayName).toBe("ホスト");
     expect(h.store.alarmWrites).toBe(1);
 
     await session.handleMessage(beta, hello(people.beta, "B"));
     await session.handleMessage(gamma, hello(people.gamma, "C"));
     await session.handleMessage(delta, hello(people.delta, "D"));
-    expect(cleanupAt(h.store)).toBe(h.clock.now + LOBBY_RETENTION_MS);
+    expect(cleanupAt(h.store)).toBe(h.clock.now + ROOM_RETENTION_MS);
 
     h.clock.now += 1_000;
     await session.handleMessage(
       host,
       text({ type: "start", participantId: people.host, mode: "self" }),
     );
-    expect(cleanupAt(h.store)).toBe(h.clock.now + ACTIVE_DRAFT_RETENTION_MS);
+    expect(cleanupAt(h.store)).toBe(h.clock.now + ROOM_RETENTION_MS);
     expect(lastState(host).participants.map((person) => person.seat)).toEqual([1, 2, 3, 4]);
 
     const packs = [
@@ -394,7 +382,7 @@ describe("Durable Object の SQLite", () => {
     expect(JSON.stringify(betaView)).not.toContain("Secret");
   });
 
-  it("3 巡が終わると期限は 48 時間になり、プールは戻る", async () => {
+  it("3 巡が終わっても期限は最後の変更から 24 時間で、プールは戻る", async () => {
     const h = harness();
     const session = h.open();
     await boot(session);
@@ -422,7 +410,7 @@ describe("Durable Object の SQLite", () => {
     }
     expect(lastState(players.host).draft?.step).toBe("complete");
     expect(lastState(players.host).you?.pool).toHaveLength(3);
-    expect(cleanupAt(h.store)).toBe(h.clock.now + COMPLETE_RETENTION_MS);
+    expect(cleanupAt(h.store)).toBe(h.clock.now + ROOM_RETENTION_MS);
 
     const names = lastState(players.host).you?.pool.map((item) => item.nameEn);
     const revived = h.open();
@@ -470,7 +458,7 @@ describe("Durable Object の SQLite", () => {
     expect(beta.closeCode).toBe(KICKED_CLOSE_CODE);
     expect(lastEvent(beta).type).toBe("kicked");
     expect(lastState(hostAgain).participants).toHaveLength(1);
-    expect(cleanupAt(h.store)).toBe(h.clock.now + LOBBY_RETENTION_MS);
+    expect(cleanupAt(h.store)).toBe(h.clock.now + ROOM_RETENTION_MS);
   });
 
   it("期限前のアラームでは消さず、期限で room_gone にしてストレージを空にする", async () => {
@@ -566,8 +554,8 @@ describe("Durable Object の SQLite", () => {
     const session = h.open();
     await boot(session);
     expect(stateJson(h.store)).toBe(json);
-    expect(cleanupAt(h.store)).toBe(h.clock.now + ACTIVE_DRAFT_RETENTION_MS);
-    expect(h.store.alarm).toBe(h.clock.now + ACTIVE_DRAFT_RETENTION_MS);
+    expect(cleanupAt(h.store)).toBe(h.clock.now + ROOM_RETENTION_MS);
+    expect(h.store.alarm).toBe(h.clock.now + ROOM_RETENTION_MS);
     const version = h.store.sql
       .exec<{ schema_version: number }>("SELECT schema_version FROM meta WHERE id = 1")
       .toArray();
@@ -576,7 +564,7 @@ describe("Durable Object の SQLite", () => {
     h.clock.now += 10_000;
     const again = h.open();
     await boot(again);
-    expect(cleanupAt(h.store)).toBe(1_700_000_000_000 + ACTIVE_DRAFT_RETENTION_MS);
+    expect(cleanupAt(h.store)).toBe(1_700_000_000_000 + ROOM_RETENTION_MS);
     expect(stateJson(h.store)).toBe(json);
     expect(h.store.alarmWrites).toBe(1);
 
@@ -602,7 +590,7 @@ describe("Durable Object の SQLite", () => {
     expect(lastState(host).you?.pool.map((item) => item.nameEn)).toEqual(["Kept", "Open"]);
   });
 
-  it("終わっている既存ルームは 48 時間、未開始の既存ルームは 24 時間で数える", async () => {
+  it("終わっている既存ルームも未開始の既存ルームも 24 時間で数える", async () => {
     const finished = harness();
     const draft = initialDraft([people.host, people.beta, people.gamma, people.delta], "host");
     draft.step = "complete";
@@ -615,7 +603,7 @@ describe("Durable Object の SQLite", () => {
     const session = finished.open();
     await boot(session);
     expect(stateJson(finished.store)).toBe(json);
-    expect(cleanupAt(finished.store)).toBe(finished.clock.now + COMPLETE_RETENTION_MS);
+    expect(cleanupAt(finished.store)).toBe(finished.clock.now + ROOM_RETENTION_MS);
 
     const lobby = harness();
     createLegacyRoom(lobby.store, "lobby", null);
@@ -627,7 +615,7 @@ describe("Durable Object の SQLite", () => {
     );
     const lobbySession = lobby.open();
     await boot(lobbySession);
-    expect(cleanupAt(lobby.store)).toBe(lobby.clock.now + LOBBY_RETENTION_MS);
+    expect(cleanupAt(lobby.store)).toBe(lobby.clock.now + ROOM_RETENTION_MS);
     const beta = new FakeSocket();
     lobby.sockets.push(beta);
     await lobbySession.handleMessage(beta, hello(people.beta));

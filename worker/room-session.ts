@@ -16,8 +16,8 @@ import {
   roomView,
   type ServerEvent,
 } from "../shared/draft-room";
-import { type DraftStep, parseStoredDraft } from "../shared/draft-progress";
-import { retentionMs, SCHEMA_VERSION } from "../shared/room-retention";
+import { parseStoredDraft } from "../shared/draft-progress";
+import { ROOM_RETENTION_MS, SCHEMA_VERSION } from "../shared/room-retention";
 
 const MAX_MESSAGE_CHARS = 48_000;
 
@@ -232,7 +232,7 @@ export class RoomSession {
     const row = rows[0];
     if (!row || (typeof row.cleanup_at === "number" && row.cleanup_at > 0)) return;
     if (row.phase !== "lobby" && row.phase !== "started") return;
-    const cleanupAt = now + retentionMs(row.phase, this.storedDraftStep());
+    const cleanupAt = now + ROOM_RETENTION_MS;
     this.sql("UPDATE room SET activity_at = ?, cleanup_at = ? WHERE id = 1", now, cleanupAt);
   }
 
@@ -245,27 +245,13 @@ export class RoomSession {
     if (typeof row.cleanup_at === "number" && row.cleanup_at > 0) return row.cleanup_at;
     if (row.phase !== "lobby" && row.phase !== "started") return null;
     const now = this.options.now();
-    const cleanupAt = now + retentionMs(row.phase, this.storedDraftStep());
+    const cleanupAt = now + ROOM_RETENTION_MS;
     this.sql(
       "UPDATE room SET activity_at = ?, cleanup_at = ? WHERE id = 1 AND cleanup_at = 0",
       now,
       cleanupAt,
     );
     return cleanupAt;
-  }
-
-  private storedDraftStep(): DraftStep | null {
-    const rows = this.rows<{ state_json: string }>(
-      "SELECT state_json FROM draft_state WHERE id = 1",
-    );
-    const json = rows[0]?.state_json;
-    if (typeof json !== "string") return null;
-    try {
-      const parsed: unknown = JSON.parse(json);
-      return parseStoredDraft(parsed)?.step ?? null;
-    } catch {
-      return null;
-    }
   }
 
   private loadRoom(): RoomRecord | null {
@@ -312,7 +298,7 @@ export class RoomSession {
     const mutation = result.mutation;
     if (mutation.kind === "none") return;
     const now = this.options.now();
-    const cleanupAt = now + retentionMs(result.room.phase, result.room.draft?.step ?? null);
+    const cleanupAt = now + ROOM_RETENTION_MS;
     this.store.transactionSync(() => {
       this.writeMutation(mutation);
       this.sql("UPDATE room SET activity_at = ?, cleanup_at = ? WHERE id = 1", now, cleanupAt);
