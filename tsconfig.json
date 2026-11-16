@@ -16,6 +16,12 @@
     },
     {
       "path": "./worker/tsconfig.json"
+    },
+    {
+      "path": "./stories/tsconfig.json"
+    },
+    {
+      "path": "./.storybook/tsconfig.json"
     }
   ]
 }

@@ -14,3 +14,5 @@ allowBuilds:
 peerDependencyRules:
   allowedVersions:
     vite: 1.5.0
+    # Storybook の optional peer は古い vite-plus の範囲を指す。このリポジトリは 1.5.0。
+    vite-plus: 1.5.0
