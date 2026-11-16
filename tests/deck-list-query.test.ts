@@ -1,0 +1,93 @@
+import { readFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
+import { describe, expect, it } from "vite-plus/test";
+import { cardMatchesDeckName } from "../shared/deck-list";
+import { deckListExactQueries, deckListFoldQueries } from "../shared/deck-list-query";
+import { mergeCards, type ScryfallPrinting } from "../shared/merge-cards";
+import type { SqlQuery } from "../shared/card-query";
+
+const fixture = JSON.parse(
+  readFileSync(new URL("./fixtures/scryfall-cards.json", import.meta.url), "utf8"),
+) as ScryfallPrinting[];
+
+describe("deck list lookup", () => {
+  const db = new DatabaseSync(":memory:");
+  db.exec(readFileSync(new URL("../migrations/0001_cards.sql", import.meta.url), "utf8"));
+  const insert = db.prepare(`INSERT INTO cards_b (
+      id, oracle_id, name_en, name_ja, type_line, mana_cost, colors, rarity,
+      set_code, set_name, released_at, image_small, image_normal, image_small_back, image_normal_back,
+      name_search, name_index, content_hash
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+  const index = db.prepare("INSERT INTO cards_fts_b (rowid, name_index) VALUES (?, ?)");
+  for (const [offset, record] of mergeCards(fixture).entries()) {
+    const id = offset + 1;
+    insert.run(
+      id,
+      record.oracleId,
+      record.nameEn,
+      record.nameJa,
+      record.typeLine,
+      record.manaCost,
+      JSON.stringify(record.colors),
+      record.rarity,
+      record.setCode,
+      record.setName,
+      record.releasedAt,
+      record.imageSmall,
+      record.imageNormal,
+      record.imageSmallBack,
+      record.imageNormalBack,
+      record.nameSearch,
+      record.nameIndex,
+      "hash",
+    );
+    index.run(id, record.nameIndex);
+  }
+
+  it("保存されている英語名、日本語名、面の名前に一致する", () => {
+    expect(namesOf(db, ["Lightning Bolt"])).toEqual(["Lightning Bolt"]);
+    expect(namesOf(db, ["稲妻"])).toEqual(["Lightning Bolt"]);
+    expect(namesOf(db, ["Ｌｉｇｈｔｎｉｎｇ　Ｂｏｌｔ"])).toEqual(["Lightning Bolt"]);
+    expect(namesOf(db, ["ニコルボーラス"])).toEqual(["Nicol Bolas"]);
+    expect(namesOf(db, ["Insectile Aberration"])).toEqual([
+      "Delver of Secrets // Insectile Aberration",
+    ]);
+    expect(namesOf(db, ["昆虫の変異体"])).toEqual(["Delver of Secrets // Insectile Aberration"]);
+  });
+
+  it("部分一致や、データに残っていない日本語名は返さない", () => {
+    expect(namesOf(db, ["Bolt"])).toEqual([]);
+    expect(namesOf(db, ["落雷"])).toEqual([]);
+    expect(namesOf(db, ["島"])).toEqual([]);
+  });
+
+  it("カード名を SQL 本文に埋め込まない", () => {
+    const [query] = deckListExactQueries("b", ["Lightning Bolt"]);
+    expect(query?.sql.includes("Lightning")).toBe(false);
+    expect(query?.params).toContain("Lightning Bolt");
+  });
+});
+
+function namesOf(db: DatabaseSync, names: string[]): string[] {
+  const rows = new Map<string, { nameEn: string; nameJa: string | null }>();
+  for (const query of [...deckListExactQueries("b", names), ...deckListFoldQueries("b", names)]) {
+    for (const row of run(db, query)) {
+      rows.set(row.oracle_id, { nameEn: row.name_en, nameJa: row.name_ja });
+    }
+  }
+  return [...rows.values()]
+    .filter((row) => names.some((name) => cardMatchesDeckName(row, name)))
+    .map((row) => row.nameEn)
+    .sort();
+}
+
+function run(
+  db: DatabaseSync,
+  query: SqlQuery,
+): Array<{ oracle_id: string; name_en: string; name_ja: string | null }> {
+  return db.prepare(query.sql).all(...query.params) as Array<{
+    oracle_id: string;
+    name_en: string;
+    name_ja: string | null;
+  }>;
+}

@@ -1,7 +1,17 @@
 <script setup lang="ts">
-import type { CardSearchResponse, CardSummary } from "#shared/cards";
+import type { CardSearchResponse, CardSummary, DeckListLookupResponse } from "#shared/cards";
+import {
+  DECK_LIST_MAX_CARDS,
+  deckListLookupNames,
+  deckListPreview,
+  emptyResolvedDeckList,
+  expandDeckList,
+  parseDeckList,
+  resolveDeckList,
+  type MatchedDeckEntry,
+} from "#shared/deck-list";
 import type { DraftPublicView, PhysicalCard, YourDraftView } from "#shared/draft-room";
-import { needsConfirm } from "../display/draft-board-display";
+import { composerWarning, needsConfirm } from "../display/draft-board-display";
 import DraftBoardView from "./DraftBoardView.vue";
 
 const props = defineProps<{
@@ -27,9 +37,16 @@ const editor = ref<PhysicalCard[]>([]);
 const editingPackId = ref<string | null>(null);
 const confirmCount = ref(false);
 const pendingSave = ref(false);
+const deckListText = ref("");
+const deckListBusy = ref(false);
+const deckListError = ref("");
+const deckList = ref<ReturnType<typeof deckListPreview> | null>(null);
+const matchedEntries = ref<MatchedDeckEntry[]>([]);
 
 let timer: ReturnType<typeof setTimeout> | undefined;
 let controller: AbortController | undefined;
+let lookupAbort: AbortController | undefined;
+let lookupSeq = 0;
 
 watch(
   () => props.you.packs,
@@ -41,6 +58,15 @@ watch(
     confirmCount.value = false;
   },
 );
+
+watch(deckListText, () => {
+  lookupSeq += 1;
+  lookupAbort?.abort();
+  deckList.value = null;
+  deckListError.value = "";
+  matchedEntries.value = [];
+  deckListBusy.value = false;
+});
 
 watch(query, (value) => {
   if (timer) clearTimeout(timer);
@@ -59,6 +85,7 @@ watch(query, (value) => {
 onUnmounted(() => {
   if (timer) clearTimeout(timer);
   controller?.abort();
+  lookupAbort?.abort();
 });
 
 async function runSearch(value: string): Promise<void> {
@@ -110,6 +137,84 @@ function editPack(packId: string): void {
   pendingSave.value = false;
 }
 
+async function resolveList(): Promise<void> {
+  const current = (lookupSeq += 1);
+  lookupAbort?.abort();
+  lookupAbort = undefined;
+  deckListError.value = "";
+  const parsed = parseDeckList(deckListText.value);
+  if (parsed.tooLong || parsed.entries.length === 0) {
+    matchedEntries.value = [];
+    deckListBusy.value = false;
+    deckList.value = deckListPreview({
+      parsed,
+      resolved: emptyResolvedDeckList(),
+      warning: "",
+    });
+    return;
+  }
+
+  const currentAbort = new AbortController();
+  lookupAbort = currentAbort;
+  deckListBusy.value = true;
+  try {
+    const response = await $fetch<DeckListLookupResponse>("/api/cards/deck-list", {
+      method: "POST",
+      body: { names: deckListLookupNames(parsed.entries) },
+      signal: currentAbort.signal,
+    });
+    if (current !== lookupSeq) return;
+    const resolved = resolveDeckList(parsed.entries, response.cards);
+    matchedEntries.value = resolved.matched;
+    deckList.value = deckListPreview({
+      parsed,
+      resolved,
+      warning: ruleWarning(resolved.matchedCount),
+    });
+  } catch {
+    if (current !== lookupSeq) return;
+    deckListError.value =
+      "カードデータの照合に失敗しました。ローカルではカードデータの取り込みが必要です。";
+    deckList.value = null;
+    matchedEntries.value = [];
+  } finally {
+    if (current === lookupSeq) deckListBusy.value = false;
+  }
+}
+
+function applyDeckList(): void {
+  const preview = deckList.value;
+  const matched = matchedEntries.value;
+  if (!preview || preview.violation || matched.length === 0) return;
+  const cards = expandDeckList(matched).map((card) => ({
+    cardId: crypto.randomUUID(),
+    oracleId: card.oracleId,
+    nameEn: card.nameEn,
+    nameJa: card.nameJa,
+  }));
+  if (cards.length === 0 || cards.length > DECK_LIST_MAX_CARDS) return;
+  editor.value = cards;
+  confirmCount.value = false;
+  deckList.value = null;
+  matchedEntries.value = [];
+}
+
+function ruleWarning(matchedCount: number): string {
+  if (matchedCount === 0) return "";
+  const blank: PhysicalCard = {
+    cardId: "00000000-0000-4000-8000-000000000000",
+    oracleId: "00000000-0000-4000-8000-000000000000",
+    nameEn: "card",
+    nameJa: null,
+  };
+  return composerWarning({
+    draft: props.draft,
+    you: props.you,
+    editor: Array.from({ length: matchedCount }, () => blank),
+    editingPackId: editingPackId.value,
+  });
+}
+
 function savePack(): void {
   if (editor.value.length === 0) return;
   if (
@@ -145,12 +250,19 @@ function savePack(): void {
     :editor="editor"
     :editing-pack-id="editingPackId"
     :confirm-count="confirmCount"
+    :deck-list-text="deckListText"
+    :deck-list-busy="deckListBusy"
+    :deck-list-error="deckListError"
+    :deck-list="deckList"
     @update:query="query = $event"
     @update:confirm-count="confirmCount = $event"
+    @update:deck-list-text="deckListText = $event"
     @add="addCard"
     @remove="removeCard"
     @edit="editPack"
     @save="savePack"
+    @resolve-deck-list="void resolveList()"
+    @apply-deck-list="applyDeckList"
     @command="emit('command', $event)"
   />
 </template>

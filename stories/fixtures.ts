@@ -1,4 +1,6 @@
 import type { CardMetaResponse, CardSummary } from "../shared/cards";
+import type { DeckListPreview, DeckListPreviewLine } from "../shared/deck-list";
+import { deckListCardLabel } from "../shared/deck-list";
 import type { DraftBoardViewProps } from "../app/display/draft-board-display";
 import type { HomeScreenProps } from "../app/display/home-screen";
 import type { RoomScreenProps } from "../app/display/room-screen";
@@ -239,6 +241,10 @@ export function draftScene(input: {
       | "editor"
       | "editingPackId"
       | "confirmCount"
+      | "deckListText"
+      | "deckListBusy"
+      | "deckListError"
+      | "deckList"
     >
   >;
 }): Scene {
@@ -274,6 +280,10 @@ export function draftScene(input: {
       editor: [],
       editingPackId: null,
       confirmCount: false,
+      deckListText: "",
+      deckListBusy: false,
+      deckListError: "",
+      deckList: null,
       ...input.form,
     },
   };
@@ -294,6 +304,64 @@ export function seatsOnly(viewerId: string): Scene {
 }
 
 export const searchMiss = "カード検索が使えません。ローカルではカードデータの取り込みが必要です。";
+
+export const deckListSample = `Deck
+1 Lightning Bolt (2XM) 117
+2 対抗呪文 (MH2) 267
+極楽鳥
+
+Sideboard
+1 Sol Ring`;
+
+export function matchedDeckLine(
+  lineNumber: number,
+  count: number,
+  card: CardSummary,
+  note = "",
+): DeckListPreviewLine {
+  return {
+    key: `m-${lineNumber}`,
+    lineNumber,
+    status: "matched",
+    summary: `${count} × ${deckListCardLabel(card)}`,
+    note,
+  };
+}
+
+export function failedDeckLine(
+  lineNumber: number,
+  raw: string,
+  reason: string,
+): DeckListPreviewLine {
+  return {
+    key: `f-${lineNumber}`,
+    lineNumber,
+    status: "failed",
+    summary: `${raw} — ${reason}`,
+    note: "",
+  };
+}
+
+export function deckListView(
+  lines: DeckListPreviewLine[],
+  extra: Partial<Pick<DeckListPreview, "warning" | "violation">> = {},
+): DeckListPreview {
+  const matchedCount = lines
+    .filter((line) => line.status === "matched")
+    .reduce((sum, line) => sum + leadingCount(line.summary), 0);
+  return {
+    lines,
+    matchedCount,
+    failureCount: lines.filter((line) => line.status === "failed").length,
+    warning: extra.warning ?? "",
+    violation: extra.violation ?? "",
+  };
+}
+
+function leadingCount(summary: string): number {
+  const match = summary.match(/^(\d+)/);
+  return match?.[1] ? Number(match[1]) : 0;
+}
 
 export function registerSelf(
   viewerId: string,

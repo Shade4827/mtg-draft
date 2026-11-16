@@ -1,4 +1,5 @@
 import type { CardSummary } from "#shared/cards";
+import type { DeckListPreview } from "#shared/deck-list";
 import type { DraftPublicView, PhysicalCard, YourDraftView } from "#shared/draft-room";
 
 // 登録フォームの表示と、保存を送る前の判定で同じ結果にする。
@@ -16,6 +17,10 @@ export interface DraftBoardViewProps extends DraftFormState {
   searching: boolean;
   searchError: string;
   confirmCount: boolean;
+  deckListText: string;
+  deckListBusy: boolean;
+  deckListError: string;
+  deckList: DeckListPreview | null;
 }
 
 export function directionText(draft: DraftPublicView): string {
