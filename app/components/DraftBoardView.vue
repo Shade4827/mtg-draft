@@ -111,7 +111,7 @@ function resultLabel(card: CardSummary): string {
           placeholder="1 Lightning Bolt (2XM) 117"
           @input="emit('update:deckListText', areaValue($event))"
         ></textarea>
-        <p class="hint">枚数やセットは省けます。空行と Deck、Sideboard、About は無視します。</p>
+        <p class="hint">セットと番号は無視します。空行と Deck、Sideboard、About も無視します。</p>
         <button
           type="button"
           :disabled="deckListBusy || deckListText.trim().length === 0"
@@ -128,7 +128,6 @@ function resultLabel(card: CardSummary): string {
             <li v-for="line in deckList.lines" :key="line.key">
               <span>{{ line.lineNumber }}行目</span>
               <span :class="{ problem: line.status === 'failed' }">{{ line.summary }}</span>
-              <span v-if="line.note" class="tag">{{ line.note }}</span>
             </li>
           </ul>
           <p v-if="deckList.warning" class="hint">{{ deckList.warning }}</p>

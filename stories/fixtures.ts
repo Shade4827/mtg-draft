@@ -317,14 +317,12 @@ export function matchedDeckLine(
   lineNumber: number,
   count: number,
   card: CardSummary,
-  note = "",
 ): DeckListPreviewLine {
   return {
     key: `m-${lineNumber}`,
     lineNumber,
     status: "matched",
     summary: `${count} × ${deckListCardLabel(card)}`,
-    note,
   };
 }
 
@@ -338,7 +336,6 @@ export function failedDeckLine(
     lineNumber,
     status: "failed",
     summary: `${raw} — ${reason}`,
-    note: "",
   };
 }
 

@@ -226,12 +226,7 @@ const textInput = registerSelf(IDS.host, { deckListText: deckListSample });
 const textMatched = registerSelf(IDS.host, {
   deckListText: deckListSample,
   deckList: deckListView([
-    matchedDeckLine(
-      2,
-      1,
-      catalog.bolt,
-      "同名が複数あります。セット CLU のカードを使います。ほか: 稲妻（Lightning Bolt） / LEA",
-    ),
+    matchedDeckLine(2, 1, catalog.bolt),
     matchedDeckLine(3, 2, catalog.counter),
     matchedDeckLine(4, 1, catalog.birds),
     matchedDeckLine(7, 1, catalog.sol),

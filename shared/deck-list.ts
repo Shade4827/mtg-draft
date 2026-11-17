@@ -1,5 +1,5 @@
 // MTG Arena と Moxfield のデッキリスト。
-// 枚数、カード名、セット略号、コレクター番号を読み、同じ形の行を書き出せる。
+// 枚数とカード名を読み、同じ形で書き出す。セット略号とコレクター番号は捨てる。
 
 import { MAX_CARD_NAME_LENGTH } from "./draft-progress";
 import { normalizeForSearch } from "./search-text";
@@ -22,17 +22,12 @@ export interface DeckListCard {
   oracleId: string;
   nameEn: string;
   nameJa: string | null;
-  setCode: string;
-  setName: string;
   releasedAt: string;
-  collectorNumber?: string | null;
 }
 
 export interface DeckListPrintable {
   nameEn: string;
   nameJa: string | null;
-  setCode?: string | null;
-  collectorNumber?: string | null;
 }
 
 export interface ParsedDeckEntry {
@@ -40,8 +35,6 @@ export interface ParsedDeckEntry {
   raw: string;
   count: number;
   name: string;
-  setCode: string | null;
-  collectorNumber: string | null;
 }
 
 export interface IgnoredDeckLine {
@@ -66,8 +59,6 @@ export interface ParsedDeckList {
 export interface MatchedDeckEntry {
   entry: ParsedDeckEntry;
   card: DeckListCard;
-  ambiguous: boolean;
-  note: string;
 }
 
 export interface UnmatchedDeckEntry {
@@ -92,7 +83,6 @@ export interface DeckListPreviewLine {
   lineNumber: number;
   status: "matched" | "failed";
   summary: string;
-  note: string;
 }
 
 export interface DeckListPreview {
@@ -104,7 +94,6 @@ export interface DeckListPreview {
 }
 
 type HeaderKind = "cards" | "about";
-type MatchReason = "set" | "number" | "name" | "released";
 
 const HEADER_SECTIONS: Record<string, HeaderKind> = {
   deck: "cards",
@@ -234,13 +223,9 @@ export function resolveDeckList(
       unmatched.push({ entry, reason: "not_found" });
       continue;
     }
-    const chosen = chooseCard(hits, entry);
-    const others = hits.filter((card) => card.oracleId !== chosen.card.oracleId);
     matched.push({
       entry,
-      card: chosen.card,
-      ambiguous: others.length > 0,
-      note: others.length > 0 ? ambiguityNote(chosen.reason, chosen.card, others) : "",
+      card: chooseCard(hits, entry.name),
     });
     matchedCount += entry.count;
   }
@@ -262,14 +247,8 @@ export function expandDeckList(matched: readonly MatchedDeckEntry[]): ExpandedDe
   return cards;
 }
 
-export function deckListCardLabel(card: {
-  nameEn: string;
-  nameJa: string | null;
-  setCode: string;
-}): string {
-  const name = card.nameJa ? `${card.nameJa}（${card.nameEn}）` : card.nameEn;
-  const setCode = card.setCode.trim();
-  return setCode ? `${name} / ${setCode.toUpperCase()}` : name;
+export function deckListCardLabel(card: { nameEn: string; nameJa: string | null }): string {
+  return card.nameJa ? `${card.nameJa}（${card.nameEn}）` : card.nameEn;
 }
 
 export function deckListFailureText(reason: DeckListFailureReason): string {
@@ -305,7 +284,6 @@ export function deckListPreview(input: {
         lineNumber: item.entry.lineNumber,
         status: "matched",
         summary: `${item.entry.count} × ${deckListCardLabel(item.card)}`,
-        note: item.note,
       });
     }
     for (const item of input.resolved.unmatched) {
@@ -335,15 +313,7 @@ export function formatDeckListLine(
   language: DeckListLanguage,
   count = 1,
 ): string {
-  const name = printableName(card, language);
-  const setCode = card.setCode?.trim();
-  const collectorNumber = card.collectorNumber?.trim();
-  let line = `${count} ${name}`;
-  if (setCode) {
-    line += ` (${setCode.toUpperCase()})`;
-    if (collectorNumber) line += ` ${collectorNumber}`;
-  }
-  return line;
+  return `${count} ${printableName(card, language)}`;
 }
 
 export function formatDeckList(
@@ -395,19 +365,10 @@ function parseEntry(
     body = counted[2];
   }
 
-  const printing = splitPrinting(body);
-  const name = printing.name.replace(/\s+/g, " ").trim();
+  const name = cardName(body).replace(/\s+/g, " ").trim();
   if (!name) return { ok: false, reason: "unparsed" };
   if (codePointLength(name) > MAX_CARD_NAME_LENGTH) return { ok: false, reason: "name_too_long" };
-  return {
-    ok: true,
-    entry: {
-      count,
-      name,
-      setCode: printing.setCode,
-      collectorNumber: printing.collectorNumber,
-    },
-  };
+  return { ok: true, entry: { count, name } };
 }
 
 function stripDecorations(line: string): string {
@@ -423,85 +384,29 @@ function stripDecorations(line: string): string {
   return text;
 }
 
-function splitPrinting(body: string): {
-  name: string;
-  setCode: string | null;
-  collectorNumber: string | null;
-} {
+// 括弧内のセット略号と、続くコレクター番号はカード名に含めない。
+function cardName(body: string): string {
   const mtgo = body.match(/^\[([A-Za-z0-9]{3,5})(?:#([A-Za-z0-9-]{1,8}))?\]\s+(\S.*)$/);
-  if (mtgo?.[1] && mtgo[3] && (!mtgo[2] || COLLECTOR_NUMBER.test(mtgo[2]))) {
-    return {
-      name: mtgo[3].trim(),
-      setCode: mtgo[1].toUpperCase(),
-      collectorNumber: mtgo[2] ?? null,
-    };
-  }
+  if (mtgo?.[3] && (!mtgo[2] || COLLECTOR_NUMBER.test(mtgo[2]))) return mtgo[3].trim();
 
   const arena = body.match(/^(.*\S)\s+\(([A-Za-z0-9]{3,5})\)(?:\s+(\S+))?\s*$/);
-  if (arena?.[1] && arena[2] && (!arena[3] || COLLECTOR_NUMBER.test(arena[3]))) {
-    return {
-      name: arena[1].trim(),
-      setCode: arena[2].toUpperCase(),
-      collectorNumber: arena[3] ?? null,
-    };
-  }
+  if (arena?.[1] && (!arena[3] || COLLECTOR_NUMBER.test(arena[3]))) return arena[1].trim();
 
-  return { name: body.trim(), setCode: null, collectorNumber: null };
+  return body.trim();
 }
 
 function dedupeCards(cards: readonly DeckListCard[]): DeckListCard[] {
   const map = new Map<string, DeckListCard>();
   for (const card of cards) {
-    const current = map.get(card.oracleId);
-    if (!current) {
-      map.set(card.oracleId, card);
-      continue;
-    }
-    if (!current.collectorNumber && card.collectorNumber) {
-      map.set(card.oracleId, { ...current, collectorNumber: card.collectorNumber });
-    }
+    if (!map.has(card.oracleId)) map.set(card.oracleId, card);
   }
   return [...map.values()];
 }
 
-function chooseCard(
-  cards: readonly DeckListCard[],
-  entry: ParsedDeckEntry,
-): { card: DeckListCard; reason: MatchReason } {
-  const byPrinting = narrowByPrinting(cards, entry);
-  if (byPrinting) return byPrinting;
-
-  const full = cards.filter((card) => isFullName(card, entry.name));
-  const pool = full.length > 0 ? full : cards;
-  const card = pickNewest(pool);
-  if (full.length === 1 && cards.length > 1) return { card, reason: "name" };
-  return { card, reason: "released" };
-}
-
-// カードデータは1枚につき1つの印刷だけを持つ。セットが無くても名前が一致すれば採用する。
-function narrowByPrinting(
-  cards: readonly DeckListCard[],
-  entry: ParsedDeckEntry,
-): { card: DeckListCard; reason: MatchReason } | null {
-  const setCode = entry.setCode;
-  if (!setCode) return null;
-  const bySet = cards.filter((card) => sameToken(card.setCode, setCode));
-  if (bySet.length === 0) return null;
-
-  const collectorNumber = entry.collectorNumber;
-  if (collectorNumber) {
-    const byNumber = bySet.filter(
-      (card) => card.collectorNumber && sameToken(card.collectorNumber, collectorNumber),
-    );
-    const numbered = pickIfAny(byNumber);
-    if (numbered) return { card: numbered, reason: "number" };
-  }
-  return { card: pickNewest(bySet), reason: "set" };
-}
-
-function pickIfAny(cards: readonly DeckListCard[]): DeckListCard | null {
-  if (cards.length === 0) return null;
-  return pickNewest(cards);
+// 同名が複数あるときは、カード名全体を優先する。それでも複数なら収録日が新しい方を使う。
+function chooseCard(cards: readonly DeckListCard[], name: string): DeckListCard {
+  const full = cards.filter((card) => isFullName(card, name));
+  return pickNewest(full.length > 0 ? full : cards);
 }
 
 function isFullName(card: DeckListCard, query: string): boolean {
@@ -525,30 +430,6 @@ function preferCard(card: DeckListCard, current: DeckListCard): boolean {
   return card.oracleId < current.oracleId;
 }
 
-function sameToken(left: string, right: string): boolean {
-  return (
-    left.normalize("NFKC").trim().toLowerCase() === right.normalize("NFKC").trim().toLowerCase()
-  );
-}
-
-function ambiguityNote(
-  reason: MatchReason,
-  chosen: DeckListCard,
-  others: readonly DeckListCard[],
-): string {
-  const why =
-    reason === "number"
-      ? `コレクター番号 ${chosen.collectorNumber ?? ""} のカードを使います。`
-      : reason === "set"
-        ? `セット ${chosen.setCode.toUpperCase()} のカードを使います。`
-        : reason === "name"
-          ? "カード名全体が一致したものを使います。"
-          : "収録日が新しいものを使います。";
-  const shown = others.slice(0, 3).map((card) => deckListCardLabel(card));
-  const rest = others.length > 3 ? ` ほか${others.length - 3}件` : "";
-  return `同名が複数あります。${why}ほか: ${shown.join("、")}${rest}`;
-}
-
 function failedLine(
   lineNumber: number,
   raw: string,
@@ -560,7 +441,6 @@ function failedLine(
     lineNumber,
     status: "failed",
     summary: `${source} — ${deckListFailureText(reason)}`,
-    note: "",
   };
 }
 
@@ -587,12 +467,7 @@ function printableName(card: DeckListPrintable, language: DeckListLanguage): str
 }
 
 function printKey(card: DeckListPrintable, language: DeckListLanguage): string {
-  return [
-    printableName(card, language),
-    card.nameEn.trim(),
-    card.setCode?.trim().toUpperCase() ?? "",
-    card.collectorNumber?.trim() ?? "",
-  ].join("\0");
+  return [printableName(card, language), card.nameEn.trim()].join("\0");
 }
 
 function codePointLength(value: string): number {
