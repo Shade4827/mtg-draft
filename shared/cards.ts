@@ -26,3 +26,7 @@ export interface CardSearchResponse {
   cards: CardSummary[];
   reason?: "too_short";
 }
+
+export interface DeckListLookupResponse {
+  cards: CardSummary[];
+}

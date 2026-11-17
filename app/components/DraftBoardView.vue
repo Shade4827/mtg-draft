@@ -15,10 +15,13 @@ const props = defineProps<DraftBoardViewProps>();
 const emit = defineEmits<{
   "update:query": [value: string];
   "update:confirmCount": [value: boolean];
+  "update:deckListText": [value: string];
   add: [card: CardSummary];
   remove: [cardId: string];
   edit: [packId: string];
   save: [];
+  resolveDeckList: [];
+  applyDeckList: [];
   command: [command: { type: "select_card"; cardId: string } | { type: "confirm_pick" }];
 }>();
 
@@ -34,6 +37,10 @@ const warning = computed(() => composerWarning(form.value));
 
 function textValue(event: Event): string {
   return event.target instanceof HTMLInputElement ? event.target.value : "";
+}
+
+function areaValue(event: Event): string {
+  return event.target instanceof HTMLTextAreaElement ? event.target.value : "";
 }
 
 function checkedValue(event: Event): boolean {
@@ -94,6 +101,48 @@ function resultLabel(card: CardSummary): string {
             <button type="button" @click="emit('add', result)">追加</button>
           </li>
         </ul>
+        <label for="deck-list">テキストでまとめて入れる</label>
+        <textarea
+          id="deck-list"
+          :value="deckListText"
+          rows="6"
+          spellcheck="false"
+          autocomplete="off"
+          placeholder="1 Lightning Bolt (2XM) 117"
+          @input="emit('update:deckListText', areaValue($event))"
+        ></textarea>
+        <p class="hint">セットと番号は無視します。空行と Deck、Sideboard、About も無視します。</p>
+        <button
+          type="button"
+          :disabled="deckListBusy || deckListText.trim().length === 0"
+          @click="emit('resolveDeckList')"
+        >
+          {{ deckListBusy ? "読み取っています…" : "一覧を読み取る" }}
+        </button>
+        <p v-if="deckListError" class="hint">{{ deckListError }}</p>
+        <div v-if="deckList">
+          <p v-if="deckList.lines.length > 0" class="hint">
+            一致 {{ deckList.matchedCount }} 枚。読み取れなかった行 {{ deckList.failureCount }} 件。
+          </p>
+          <ul v-if="deckList.lines.length > 0">
+            <li v-for="line in deckList.lines" :key="line.key">
+              <span>{{ line.lineNumber }}行目</span>
+              <span :class="{ problem: line.status === 'failed' }">{{ line.summary }}</span>
+            </li>
+          </ul>
+          <p v-if="deckList.warning" class="hint">{{ deckList.warning }}</p>
+          <p v-if="deckList.violation" class="hint problem">{{ deckList.violation }}</p>
+          <p v-if="deckList.matchedCount > 0 && !deckList.violation" class="hint">
+            いま編集中のカードを、一致した {{ deckList.matchedCount }} 枚に置き換えます。
+          </p>
+          <button
+            type="button"
+            :disabled="deckList.violation.length > 0 || deckList.matchedCount === 0"
+            @click="emit('applyDeckList')"
+          >
+            読み取った {{ deckList.matchedCount }} 枚をパックに入れる
+          </button>
+        </div>
         <p class="hint">
           いま {{ editor.length }} 枚です。同じカードを複数回追加すると、別の実物として登録します。
         </p>
@@ -211,7 +260,8 @@ label {
   align-items: center;
 }
 
-input[type="search"] {
+input[type="search"],
+textarea {
   box-sizing: border-box;
   width: 100%;
   padding: 0.7rem 0.8rem;
@@ -220,6 +270,11 @@ input[type="search"] {
   font: inherit;
   color: inherit;
   background: #fffdf8;
+}
+
+textarea {
+  min-height: 8rem;
+  resize: vertical;
 }
 
 button {
@@ -262,8 +317,12 @@ li button {
   margin-left: auto;
 }
 
+.tag,
+.problem {
+  color: #8a5a12;
+}
+
 .tag {
   font-size: 0.8rem;
-  color: #8a5a12;
 }
 </style>

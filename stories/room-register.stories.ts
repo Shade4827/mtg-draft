@@ -2,7 +2,13 @@ import type { Meta } from "@storybook/vue3-vite";
 import RoomScreen from "../app/components/RoomScreen.vue";
 import {
   IDS,
+  catalog,
+  deckListSample,
+  deckListView,
+  draftScene,
   editorCards,
+  failedDeckLine,
+  matchedDeckLine,
   packId,
   registerSelf,
   roundPools,
@@ -10,7 +16,6 @@ import {
   searchHits,
   searchMiss,
   secondPackId,
-  draftScene,
 } from "./fixtures";
 import { joined } from "./fixtures";
 import { roomStory } from "./render-room";
@@ -215,4 +220,61 @@ export const Round2 = {
 export const Round3 = {
   name: "3巡目の登録開始（反時計回り）",
   ...roomStory(joined(round3), round3),
+};
+
+const textInput = registerSelf(IDS.host, { deckListText: deckListSample });
+const textMatched = registerSelf(IDS.host, {
+  deckListText: deckListSample,
+  deckList: deckListView([
+    matchedDeckLine(2, 1, catalog.bolt),
+    matchedDeckLine(3, 2, catalog.counter),
+    matchedDeckLine(4, 1, catalog.birds),
+    matchedDeckLine(7, 1, catalog.sol),
+  ]),
+});
+const textPartial = registerSelf(IDS.host, {
+  deckListText: "1 Lightning Bolt (2XM) 117\n1 Not a Real Card\n*F*",
+  deckList: deckListView([
+    matchedDeckLine(1, 1, catalog.bolt),
+    failedDeckLine(2, "1 Not a Real Card", "カードデータにありません"),
+    failedDeckLine(3, "*F*", "この行は読み取れません"),
+  ]),
+});
+const textViolation = draftScene({
+  viewerId: IDS.host,
+  round: 1,
+  step: "register",
+  mode: "self",
+  confirmedCount: 15,
+  registeredPackCount: 1,
+  you: { canRegister: true, packs: [savedPack(["confirmed_count"])] },
+  flags: { [IDS.host]: { registered: true } },
+  form: {
+    deckListText: "1 Lightning Bolt\n1 対抗呪文\n1 極楽鳥",
+    deckList: deckListView(
+      [
+        matchedDeckLine(1, 1, catalog.bolt),
+        matchedDeckLine(2, 1, catalog.counter),
+        matchedDeckLine(3, 1, catalog.birds),
+      ],
+      { warning: "確認した 15 枚と違います。このまま登録できます。" },
+    ),
+  },
+});
+
+export const TextInput = {
+  name: "テキスト登録・入力",
+  ...roomStory(joined(textInput), textInput),
+};
+export const TextMatched = {
+  name: "テキスト登録・すべて一致",
+  ...roomStory(joined(textMatched), textMatched),
+};
+export const TextPartial = {
+  name: "テキスト登録・一部を読み取れない",
+  ...roomStory(joined(textPartial), textPartial),
+};
+export const TextViolation = {
+  name: "テキスト登録・枚数が違う",
+  ...roomStory(joined(textViolation), textViolation),
 };

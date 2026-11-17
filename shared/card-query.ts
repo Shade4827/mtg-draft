@@ -6,7 +6,7 @@ export interface SqlQuery {
   params: string[];
 }
 
-const SEARCH_COLUMNS = `
+export const CARD_SUMMARY_COLUMNS = `
   c.oracle_id,
   c.name_en,
   c.name_ja,
@@ -45,7 +45,7 @@ export function cardSearchQuery(
   params.push(String(safeLimit));
 
   const sql = `
-SELECT ${SEARCH_COLUMNS}
+SELECT ${CARD_SUMMARY_COLUMNS}
 FROM ${fts} f
 JOIN ${cards} c ON c.id = f.rowid
 WHERE f.name_index LIKE ? ESCAPE '\\'
