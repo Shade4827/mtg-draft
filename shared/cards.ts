@@ -1,3 +1,5 @@
+import type { PoolCardArt } from "./deck-list";
+
 export interface CardSummary {
   oracleId: string;
   nameEn: string;
@@ -29,4 +31,8 @@ export interface CardSearchResponse {
 
 export interface DeckListLookupResponse {
   cards: CardSummary[];
+}
+
+export interface PoolArtResponse {
+  cards: PoolCardArt[];
 }

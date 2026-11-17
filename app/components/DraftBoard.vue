@@ -1,14 +1,22 @@
 <script setup lang="ts">
-import type { CardSearchResponse, CardSummary, DeckListLookupResponse } from "#shared/cards";
+import type {
+  CardSearchResponse,
+  CardSummary,
+  DeckListLookupResponse,
+  PoolArtResponse,
+} from "#shared/cards";
 import {
   DECK_LIST_MAX_CARDS,
+  DECK_LIST_MAX_LOOKUP,
   deckListLookupNames,
   deckListPreview,
   emptyResolvedDeckList,
   expandDeckList,
+  isPoolOracleId,
   parseDeckList,
   resolveDeckList,
   type MatchedDeckEntry,
+  type PoolCardArt,
 } from "#shared/deck-list";
 import type { DraftPublicView, PhysicalCard, YourDraftView } from "#shared/draft-room";
 import { composerWarning, needsConfirm } from "../display/draft-board-display";
@@ -42,11 +50,16 @@ const deckListBusy = ref(false);
 const deckListError = ref("");
 const deckList = ref<ReturnType<typeof deckListPreview> | null>(null);
 const matchedEntries = ref<MatchedDeckEntry[]>([]);
+const poolArt = ref<PoolCardArt[]>([]);
+const poolArtBusy = ref(false);
+const poolArtError = ref("");
 
 let timer: ReturnType<typeof setTimeout> | undefined;
 let controller: AbortController | undefined;
 let lookupAbort: AbortController | undefined;
 let lookupSeq = 0;
+let artAbort: AbortController | undefined;
+let artSeq = 0;
 
 watch(
   () => props.you.packs,
@@ -68,6 +81,26 @@ watch(deckListText, () => {
   deckListBusy.value = false;
 });
 
+watch(
+  () => (props.draft.step === "complete" ? uniqueOracleIds(props.you.pool).join("\n") : ""),
+  (key) => {
+    const seq = (artSeq += 1);
+    artAbort?.abort();
+    artAbort = undefined;
+    poolArt.value = [];
+    poolArtError.value = "";
+    if (!key) {
+      poolArtBusy.value = false;
+      return;
+    }
+    void loadPoolArt(
+      seq,
+      key.split("\n").filter((id) => id.length > 0),
+    );
+  },
+  { immediate: true },
+);
+
 watch(query, (value) => {
   if (timer) clearTimeout(timer);
   controller?.abort();
@@ -86,7 +119,46 @@ onUnmounted(() => {
   if (timer) clearTimeout(timer);
   controller?.abort();
   lookupAbort?.abort();
+  artAbort?.abort();
 });
+
+async function loadPoolArt(seq: number, oracleIds: string[]): Promise<void> {
+  const current = new AbortController();
+  artAbort = current;
+  poolArtBusy.value = true;
+  const cards: PoolCardArt[] = [];
+  try {
+    for (let index = 0; index < oracleIds.length; index += DECK_LIST_MAX_LOOKUP) {
+      const response = await $fetch<PoolArtResponse>("/api/cards/pool-art", {
+        method: "POST",
+        body: { oracleIds: oracleIds.slice(index, index + DECK_LIST_MAX_LOOKUP) },
+        signal: current.signal,
+      });
+      if (seq !== artSeq) return;
+      cards.push(...response.cards);
+    }
+    if (seq !== artSeq) return;
+    poolArt.value = cards;
+  } catch {
+    if (seq !== artSeq) return;
+    poolArtError.value =
+      "カード画像を読み込めません。ローカルではカードデータの取り込みが必要です。テキストはそのまま保存できます。";
+    poolArt.value = [];
+  } finally {
+    if (seq === artSeq) poolArtBusy.value = false;
+  }
+}
+
+function uniqueOracleIds(cards: readonly { oracleId: string }[]): string[] {
+  const seen = new Set<string>();
+  const ids: string[] = [];
+  for (const card of cards) {
+    if (!isPoolOracleId(card.oracleId) || seen.has(card.oracleId)) continue;
+    seen.add(card.oracleId);
+    ids.push(card.oracleId);
+  }
+  return ids;
+}
 
 async function runSearch(value: string): Promise<void> {
   controller?.abort();
@@ -254,6 +326,10 @@ function savePack(): void {
     :deck-list-busy="deckListBusy"
     :deck-list-error="deckListError"
     :deck-list="deckList"
+    pool-language="ja"
+    :pool-art="poolArt"
+    :pool-art-busy="poolArtBusy"
+    :pool-art-error="poolArtError"
     @update:query="query = $event"
     @update:confirm-count="confirmCount = $event"
     @update:deck-list-text="deckListText = $event"

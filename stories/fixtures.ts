@@ -1,5 +1,5 @@
 import type { CardMetaResponse, CardSummary } from "../shared/cards";
-import type { DeckListPreview, DeckListPreviewLine } from "../shared/deck-list";
+import type { DeckListPreview, DeckListPreviewLine, PoolCardArt } from "../shared/deck-list";
 import { deckListCardLabel } from "../shared/deck-list";
 import type { DraftBoardViewProps } from "../app/display/draft-board-display";
 import type { HomeScreenProps } from "../app/display/home-screen";
@@ -245,6 +245,10 @@ export function draftScene(input: {
       | "deckListBusy"
       | "deckListError"
       | "deckList"
+      | "poolLanguage"
+      | "poolArt"
+      | "poolArtBusy"
+      | "poolArtError"
     >
   >;
 }): Scene {
@@ -284,6 +288,10 @@ export function draftScene(input: {
       deckListBusy: false,
       deckListError: "",
       deckList: null,
+      poolLanguage: "ja",
+      poolArt: [],
+      poolArtBusy: false,
+      poolArtError: "",
       ...input.form,
     },
   };
@@ -381,6 +389,91 @@ export function savedPack(warnings: PackWarning[] = []): YourPackView {
 }
 
 export const roundPools = { first: roundOnePicks, later: laterPicks };
+
+export const downloadOracle = {
+  bolt: "4457ed35-7c10-48c8-9776-456485fdf070",
+  birds: "d3a0b660-358c-41bd-9cd2-41fbf3491b1a",
+  sol: "6ad8011d-3471-4369-9d68-b264cc027487",
+  opt: "713332c1-5bd8-400f-bfff-c1ca0697a043",
+  delver: "edd531b9-f615-4399-8c8c-1c5e18c4acbf",
+} as const;
+
+const downloadCardIds = {
+  bolt1: "d1000000-0000-4000-8000-000000000001",
+  bolt2: "d1000000-0000-4000-8000-000000000002",
+  birds: "d1000000-0000-4000-8000-000000000003",
+  sol: "d1000000-0000-4000-8000-000000000004",
+  opt: "d1000000-0000-4000-8000-000000000005",
+  delver: "d1000000-0000-4000-8000-000000000006",
+} as const;
+
+export const downloadPool = [
+  physical(downloadCardIds.bolt1, {
+    ...catalog.bolt,
+    oracleId: downloadOracle.bolt,
+  }),
+  physical(downloadCardIds.bolt2, {
+    ...catalog.bolt,
+    oracleId: downloadOracle.bolt,
+  }),
+  physical(downloadCardIds.birds, {
+    ...catalog.birds,
+    oracleId: downloadOracle.birds,
+  }),
+  physical(downloadCardIds.sol, {
+    ...catalog.sol,
+    oracleId: downloadOracle.sol,
+  }),
+  {
+    cardId: downloadCardIds.opt,
+    oracleId: downloadOracle.opt,
+    nameEn: "Opt",
+    nameJa: null,
+  },
+  {
+    cardId: downloadCardIds.delver,
+    oracleId: downloadOracle.delver,
+    nameEn: "Delver of Secrets // Insectile Aberration",
+    nameJa: "秘密を掘り下げる者 // 昆虫の変異体",
+  },
+];
+
+export const downloadPoolArt: PoolCardArt[] = [
+  {
+    oracleId: downloadOracle.bolt,
+    imageNormal:
+      "https://cards.scryfall.io/normal/front/7/6/7673784e-db4b-43a1-8d55-1bb9fc1e284f.jpg",
+    imageNormalBack: null,
+  },
+  {
+    oracleId: downloadOracle.birds,
+    imageNormal:
+      "https://cards.scryfall.io/normal/front/4/9/492c2f9a-51e7-4e0f-9899-23bf43ea988b.jpg",
+    imageNormalBack: null,
+  },
+  {
+    oracleId: downloadOracle.sol,
+    imageNormal:
+      "https://cards.scryfall.io/normal/front/f/c/fc817e07-c1f3-469f-9cf7-0945dea7400f.jpg",
+    imageNormalBack: null,
+  },
+  {
+    oracleId: downloadOracle.opt,
+    imageNormal:
+      "https://cards.scryfall.io/normal/front/b/b/bbc99a51-1501-4525-a3cc-f48249b64bed.jpg",
+    imageNormalBack: null,
+  },
+  {
+    oracleId: downloadOracle.delver,
+    imageNormal:
+      "https://cards.scryfall.io/normal/front/6/9/6904ea20-e504-47da-95a0-08739fdde260.jpg",
+    imageNormalBack:
+      "https://cards.scryfall.io/normal/back/6/9/6904ea20-e504-47da-95a0-08739fdde260.jpg",
+  },
+];
+
+export const poolArtError =
+  "カード画像を読み込めません。ローカルではカードデータの取り込みが必要です。テキストはそのまま保存できます。";
 
 export function hand(): PhysicalCard[] {
   return [

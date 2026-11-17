@@ -8,9 +8,13 @@ import {
   emptyResolvedDeckList,
   expandDeckList,
   formatDeckList,
+  formatPoolHtml,
   parseDeckList,
   resolveDeckList,
+  scryfallOraclePageUrl,
+  trustedScryfallImageUrl,
   type DeckListCard,
+  type PoolHtmlCard,
 } from "../shared/deck-list";
 
 const bolt: DeckListCard = {
@@ -285,5 +289,148 @@ describe("formatDeckList", () => {
 
   it("英語では英語名だけを書く", () => {
     expect(formatDeckList([bolt], "en")).toBe("1 Lightning Bolt");
+  });
+
+  it("行は枚数とカード名だけで、セット略号とコレクター番号を付けない", () => {
+    const text = formatDeckList([bolt, bolt, island, delver], "ja");
+    expect(text).toBe("2 稲妻\n1 Island\n1 秘密を掘り下げる者 // 昆虫の変異体");
+    for (const line of text.split("\n")) {
+      expect(line).toMatch(/^\d+ \S/);
+      expect(line).not.toMatch(/\([A-Za-z0-9]{2,8}\)/);
+      expect(line).not.toMatch(/\s\d+$/);
+    }
+  });
+});
+
+const boltId = "11111111-1111-4111-8111-000000000001";
+const islandId = "11111111-1111-4111-8111-00000000000a";
+const delverId = "11111111-1111-4111-8111-000000000005";
+const boltImage =
+  "https://cards.scryfall.io/normal/front/7/6/7673784e-db4b-43a1-8d55-1bb9fc1e284f.jpg";
+const delverFront =
+  "https://cards.scryfall.io/normal/front/6/9/6904ea20-e504-47da-95a0-08739fdde260.jpg";
+const delverBack =
+  "https://img.scryfall.com/cards/normal/back/6/9/6904ea20-e504-47da-95a0-08739fdde260.jpg";
+
+function poolCard(card: Pick<DeckListCard, "nameEn" | "nameJa">, oracleId: string): PoolHtmlCard {
+  return { oracleId, nameEn: card.nameEn, nameJa: card.nameJa };
+}
+
+describe("formatPoolHtml", () => {
+  const cards = [
+    poolCard(bolt, boltId),
+    poolCard(bolt, boltId),
+    poolCard(island, islandId),
+    poolCard(delver, delverId),
+  ];
+  const art = [
+    { oracleId: boltId, imageNormal: boltImage, imageNormalBack: null },
+    {
+      oracleId: delverId,
+      imageNormal: `${delverFront}?1783908173`,
+      imageNormalBack: delverBack,
+    },
+  ];
+
+  it("日本語では枚数とカード名を書き、日本語名が無いカードは英語名にする", () => {
+    const html = formatPoolHtml(cards, "ja", art);
+    const text = formatDeckList(cards, "ja");
+    for (const line of text.split("\n")) {
+      expect(html).toContain(`<p>${line}</p>`);
+    }
+    expect(html).toContain(`href="${scryfallOraclePageUrl(boltId)}"`);
+    expect(html).toContain(`src="${boltImage}"`);
+    expect(html.match(new RegExp(boltImage, "g"))).toHaveLength(1);
+    expect(html).toContain(`src="${delverFront}?1783908173"`);
+    expect(html).toContain(`src="${delverBack}"`);
+    expect(html).toContain('alt="秘密を掘り下げる者 // 昆虫の変異体（裏面）"');
+    expect(html).toContain(`href="${scryfallOraclePageUrl(islandId)}"`);
+    const withoutPageUrls = html.replace(
+      /https:\/\/scryfall\.com\/search\?q=oracleid%3A[0-9a-f-]+/g,
+      "",
+    );
+    expect(withoutPageUrls).not.toContain(islandId);
+    expect(html).not.toContain("2XM");
+    expect(html).not.toContain("(ISD)");
+    expect(html).not.toMatch(/\s117\b/);
+    expect(html).not.toContain("<script");
+    expect(html.toLowerCase()).not.toContain("javascript:");
+  });
+
+  it("英語では英語名と裏面の alt を英語にする", () => {
+    const html = formatPoolHtml(cards, "en", art);
+    expect(html).toContain('<html lang="en">');
+    expect(html).toContain("<p>2 Lightning Bolt</p>");
+    expect(html).toContain("<p>1 Island</p>");
+    expect(html).toContain("<p>1 Delver of Secrets // Insectile Aberration</p>");
+    expect(html).toContain('alt="Delver of Secrets // Insectile Aberration (back)"');
+    expect(html).not.toContain("稲妻");
+    expect(html).toContain("Open on Scryfall");
+  });
+
+  it("カード名をエスケープし、信頼できない URL は入れない", () => {
+    const hostileName = `稲妻</script><script>alert("x")</script><img src=x onerror=alert(1)> & 'z'`;
+    const attributeBreak = `"><script>alert(1)</script>`;
+    const html = formatPoolHtml(
+      [
+        {
+          oracleId: boltId,
+          nameEn: `Bolt <script>alert("x")</script>`,
+          nameJa: hostileName,
+        },
+        { oracleId: attributeBreak, nameEn: "Sneaky", nameJa: null },
+      ],
+      "ja",
+      [
+        {
+          oracleId: boltId,
+          imageNormal: "javascript:alert(1)",
+          imageNormalBack: "https://evil.example/card.jpg",
+        },
+        {
+          oracleId: boltId,
+          imageNormal: "http://cards.scryfall.io/normal/front/a.jpg",
+          imageNormalBack: "https://user:pass@cards.scryfall.io/a.jpg",
+        },
+        {
+          oracleId: boltId,
+          imageNormal: "https://cards.scryfall.io.evil.com/a.jpg",
+          imageNormalBack: null,
+        },
+        {
+          oracleId: attributeBreak,
+          imageNormal: boltImage,
+          imageNormalBack: null,
+        },
+      ],
+    );
+
+    expect(html).toContain(
+      "稲妻&lt;/script&gt;&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;&lt;img src=x onerror=alert(1)&gt; &amp; &#39;z&#39;",
+    );
+    expect(html).not.toContain("<img src=x");
+    expect(html).not.toContain("<script");
+    expect(html).not.toContain("</script>");
+    expect(html.toLowerCase()).not.toContain("javascript:");
+    expect(html).not.toContain("evil.example");
+    expect(html).not.toContain("user:pass");
+    expect(html).not.toContain(attributeBreak);
+    expect(html).not.toContain(boltImage);
+    expect(html).toContain(`href="${scryfallOraclePageUrl(boltId)}"`);
+    expect(html).toContain("<p>1 Sneaky</p>");
+  });
+});
+
+describe("trustedScryfallImageUrl", () => {
+  it("Scryfall の HTTPS 画像だけを残す", () => {
+    expect(trustedScryfallImageUrl(boltImage)).toBe(boltImage);
+    expect(trustedScryfallImageUrl(`${boltImage}?1783903008`)).toBe(`${boltImage}?1783903008`);
+    expect(trustedScryfallImageUrl(delverBack)).toBe(delverBack);
+    expect(trustedScryfallImageUrl("http://cards.scryfall.io/a.jpg")).toBeNull();
+    expect(trustedScryfallImageUrl("https://evil.example/a.jpg")).toBeNull();
+    expect(trustedScryfallImageUrl("javascript:alert(1)")).toBeNull();
+    expect(trustedScryfallImageUrl(`https://cards.scryfall.io/a.jpg" onload="alert(1)`)).toBeNull();
+    expect(trustedScryfallImageUrl("https://cards.scryfall.io/a.jpg\n")).toBeNull();
+    expect(trustedScryfallImageUrl(null)).toBeNull();
   });
 });
