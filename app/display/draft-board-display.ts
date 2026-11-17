@@ -27,11 +27,18 @@ export interface DraftBoardViewProps extends DraftFormState {
   poolArtError: string;
 }
 
+export const cardSearchError = "カードを検索できません。";
+export const deckListLookupError = "カード名を照合できません。";
+export const poolArtLoadError = "画像を読み込めません。テキストは保存できます。";
+
 export function directionText(draft: DraftPublicView): string {
-  if (draft.direction === "ccw") {
-    return `${draft.round} 巡目のパスは反時計回りです。席 1→2→3→4 で、円の中心を向いたときの左へ渡します。`;
-  }
-  return `${draft.round} 巡目のパスは時計回りです。席 1→4→3→2 で、円の中心を向いたときの右へ渡します。`;
+  if (draft.direction === "ccw") return `${draft.round}巡目 · 左へ渡します`;
+  return `${draft.round}巡目 · 右へ渡します`;
+}
+
+export function registerModeText(mode: DraftPublicView["mode"]): string {
+  if (mode === "host") return "ホストが4人分を登録します。";
+  return "各自が自分のパックを登録します。";
 }
 
 export function isFirstPack(state: DraftFormState): boolean {
@@ -72,7 +79,7 @@ export function cardLabel(card: PhysicalCard): string {
 }
 
 export function warningText(code: string): string {
-  if (code === "confirmed_count") return "確認した枚数と違います";
-  if (code === "first_pack") return "最初のパックの枚数と違います";
+  if (code === "confirmed_count") return "枚数が違います";
+  if (code === "first_pack") return "最初のパックと違います";
   return code;
 }

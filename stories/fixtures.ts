@@ -1,7 +1,11 @@
 import type { CardMetaResponse, CardSummary } from "../shared/cards";
 import type { DeckListPreview, DeckListPreviewLine, PoolCardArt } from "../shared/deck-list";
 import { deckListCardLabel } from "../shared/deck-list";
-import type { DraftBoardViewProps } from "../app/display/draft-board-display";
+import {
+  cardSearchError,
+  poolArtLoadError,
+  type DraftBoardViewProps,
+} from "../app/display/draft-board-display";
 import type { HomeScreenProps } from "../app/display/home-screen";
 import type { RoomScreenProps } from "../app/display/room-screen";
 import { directionForRound, type DraftMode, type PackWarning } from "../shared/draft-progress";
@@ -47,11 +51,6 @@ export const homeReady: HomeScreenProps = {
   displayName: "",
   creating: false,
   createError: "",
-  query: "",
-  cards: [],
-  searching: false,
-  searchError: false,
-  reason: null,
   meta: metaReady,
   metaError: false,
 };
@@ -311,7 +310,7 @@ export function seatsOnly(viewerId: string): Scene {
   };
 }
 
-export const searchMiss = "カード検索が使えません。ローカルではカードデータの取り込みが必要です。";
+export const searchMiss = cardSearchError;
 
 export const deckListSample = `Deck
 1 Lightning Bolt (2XM) 117
@@ -472,8 +471,7 @@ export const downloadPoolArt: PoolCardArt[] = [
   },
 ];
 
-export const poolArtError =
-  "カード画像を読み込めません。ローカルではカードデータの取り込みが必要です。テキストはそのまま保存できます。";
+export const poolArtError = poolArtLoadError;
 
 export function hand(): PhysicalCard[] {
   return [

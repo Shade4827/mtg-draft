@@ -9,6 +9,7 @@ import { loadParticipantId } from "#shared/participant-id";
 import {
   applyRoomServerEvent,
   applyRoomSocketClose,
+  leaveRoomLocally,
   roomErrorMessage,
   type RoomConnectionState,
   type RoomPresence,
@@ -127,6 +128,15 @@ function start(mode: "self" | "host"): void {
   send({ type: "start", participantId: participantId.value, mode });
 }
 
+function leaveRoom(): void {
+  if (room.value?.phase === "lobby") {
+    send({ type: "leave", participantId: participantId.value });
+    return;
+  }
+  commit(leaveRoomLocally(connection()));
+  socket?.close();
+}
+
 function kick(targetId: string): void {
   send({ type: "kick", participantId: participantId.value, targetId });
 }
@@ -206,6 +216,7 @@ async function copyUrl(): Promise<void> {
     @submit-name="submitName"
     @start="start"
     @kick="kick"
+    @leave="leaveRoom"
   >
     <template #board>
       <DraftBoard

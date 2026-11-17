@@ -1,6 +1,6 @@
 import type { Meta } from "@storybook/vue3-vite";
 import RoomScreen from "../app/components/RoomScreen.vue";
-import { KICKED_CLOSE_CODE, ROOM_EXPIRED_CLOSE_CODE } from "../shared/draft-room";
+import { KICKED_CLOSE_CODE, LEFT_CLOSE_CODE, ROOM_EXPIRED_CLOSE_CODE } from "../shared/draft-room";
 import {
   IDS,
   afterClose,
@@ -79,6 +79,18 @@ export const Kicked = {
   name: "追い出された",
   ...roomStory(afterClose(playing, KICKED_CLOSE_CODE), table),
 };
+export const Left = {
+  name: "自ら退室した",
+  ...roomStory({ ...afterClose(playing, LEFT_CLOSE_CODE), nameInput: "アカリ" }, table),
+};
+export const LeaveLobby = {
+  name: "退室の確認（開始前）",
+  ...roomStory(full, lobby(4, IDS.host), false, true),
+};
+export const LeaveDraft = {
+  name: "退室の確認（開始後）",
+  ...roomStory(playing, table, false, true),
+};
 export const InvalidCard = {
   name: "invalid_card（登録できないカードです。）",
   ...roomStory(afterServer(playing, "invalid_card", IDS.host), table),
@@ -96,11 +108,11 @@ export const TooManyPacks = {
   ...roomStory(afterServer(playing, "too_many_packs", IDS.host), table),
 };
 export const NotHost = {
-  name: "not_host（ホストだけが実行できます。）",
+  name: "not_host（ホストだけが操作できます。）",
   ...roomStory(afterServer(full, "not_host", IDS.host), lobby(4, IDS.host)),
 };
 export const NotInRoom = {
-  name: "not_in_room（参加者ではありません。）",
+  name: "not_in_room（このルームの参加者ではありません。）",
   ...roomStory(afterServer(full, "not_in_room", IDS.host), lobby(4, IDS.host)),
 };
 export const CannotKickHost = {
@@ -108,7 +120,7 @@ export const CannotKickHost = {
   ...roomStory(afterServer(full, "cannot_kick_host", IDS.host), lobby(4, IDS.host)),
 };
 export const NotEnoughPlayers = {
-  name: "not_enough_players（4人揃うまで開始できません。）",
+  name: "not_enough_players（4人そろうまで開始できません。）",
   ...roomStory(
     afterServer(joined(lobby(2, IDS.host)), "not_enough_players", IDS.host),
     lobby(2, IDS.host),
@@ -119,15 +131,15 @@ export const AlreadyStarted = {
   ...roomStory(afterServer(playing, "already_started", IDS.host), table),
 };
 export const WrongStep = {
-  name: "wrong_step（いまはその操作ができません。）",
+  name: "wrong_step（いまはこの操作ができません。）",
   ...roomStory(afterServer(playing, "wrong_step", IDS.host), table),
 };
 export const InvalidParticipant = {
-  name: "invalid_participant（参加者の識別子が不正です。ページを読み込み直してください。）",
+  name: "invalid_participant（参加者を確認できません。ページを読み込み直してください。）",
   ...roomStory(afterServer(playing, "invalid_participant", IDS.host), table),
 };
 export const InvalidName = {
-  name: "invalid_name（表示名は1文字以上40文字以内にしてください。）",
+  name: "invalid_name（表示名は1〜40文字にしてください。）",
   ...roomStory(afterServer(fresh, "invalid_name", IDS.mina), guest),
 };
 export const InvalidMessage = {

@@ -4,6 +4,7 @@
 
 import { MAX_CARD_NAME_LENGTH } from "./draft-progress";
 import { normalizeForSearch } from "./search-text";
+import { fanContentNotice, fanContentPolicyUrl, scryfallUrl } from "./site";
 
 export const DECK_LIST_MAX_LINES = 400;
 export const DECK_LIST_MAX_COPIES = 99;
@@ -384,7 +385,9 @@ export function formatPoolHtml(
 
   const title = language === "ja" ? "ドラフトプール" : "Draft pool";
   const note =
-    language === "ja" ? "画像は Scryfall から読み込みます。" : "Images are loaded from Scryfall.";
+    language === "ja"
+      ? "画像は Scryfall から読み込みます。カードデータと画像は Scryfall を使っています。"
+      : "Images are loaded from Scryfall. Card data and images come from Scryfall.";
   const items = groupPool(cards)
     .map((group) => renderPoolItem(group, language, images.get(group.oracleId)))
     .join("\n");
@@ -397,21 +400,33 @@ export function formatPoolHtml(
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https://cards.scryfall.io https://img.scryfall.com; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>${escapeHtml(title)}</title>
 <style>
-  body { margin: 1.5rem; color: #1c1915; background: #f4f0e6; font-family: sans-serif; }
-  h1 { font-size: 1.4rem; }
-  ul { margin: 1rem 0 0; padding: 0; list-style: none; }
-  li { margin: 0 0 1.5rem; }
+  body { margin: 0; padding: 1.5rem; color: #1c1915; background: #f4f1ea; font-family: "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif; line-height: 1.5; }
+  h1 { margin: 0; font-size: 1.6rem; letter-spacing: -0.03em; }
+  .note { margin: 0.6rem 0 0; color: #5f584f; }
+  ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 1rem; margin: 1.25rem 0 0; padding: 0; list-style: none; }
+  li { margin: 0; padding: 0.8rem; background: #fffcf8; border: 1px solid #e4dcd0; border-radius: 14px; }
   p { margin: 0.25rem 0; }
-  img { display: inline-block; width: 12rem; height: auto; margin: 0.4rem 0.6rem 0 0; vertical-align: top; }
-  a { color: #1c1915; }
+  img { display: block; width: 100%; height: auto; margin: 0.45rem 0; border-radius: 8px; }
+  a { color: #18563b; }
+  footer { margin-top: 2rem; color: #8a8176; font-size: 0.75rem; }
+  footer p { margin: 0.35rem 0; }
+  @media (max-width: 640px) {
+    body { padding: 1rem; }
+    ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
 </style>
 </head>
 <body>
 <h1>${escapeHtml(title)}</h1>
-<p>${escapeHtml(note)}</p>
+<p class="note">${escapeHtml(note)}</p>
 <ul>
 ${items}
 </ul>
+<footer>
+<p>${escapeHtml(fanContentNotice)}</p>
+<p><a href="${escapeHtml(fanContentPolicyUrl)}">Fan Content Policy</a></p>
+<p><a href="${escapeHtml(scryfallUrl)}">Scryfall</a></p>
+</footer>
 </body>
 </html>
 `;

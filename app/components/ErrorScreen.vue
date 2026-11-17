@@ -1,0 +1,29 @@
+<script setup lang="ts">
+import AppIcon from "./AppIcon.vue";
+import AppShell from "./AppShell.vue";
+
+defineProps<{ statusCode: number }>();
+
+const emit = defineEmits<{ home: [] }>();
+</script>
+
+<template>
+  <AppShell>
+    <section class="panel stack error-page">
+      <h1>{{ statusCode === 404 ? "ページが見つかりません" : "表示できません" }}</h1>
+      <p class="error" role="alert">
+        {{ statusCode === 404 ? "このページはありません。" : "表示できませんでした。" }}
+      </p>
+      <button type="button" class="btn btn-primary" @click="emit('home')">
+        <AppIcon name="enter" />
+        <span>トップへ</span>
+      </button>
+    </section>
+  </AppShell>
+</template>
+
+<style scoped>
+.error-page {
+  max-width: 32rem;
+}
+</style>

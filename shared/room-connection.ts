@@ -2,6 +2,7 @@
 
 import {
   KICKED_CLOSE_CODE,
+  LEFT_CLOSE_CODE,
   ROOM_EXPIRED_CLOSE_CODE,
   type RoomErrorCode,
   type RoomView,
@@ -14,6 +15,7 @@ export type RoomPresence =
   | "need_name"
   | "in_room"
   | "kicked"
+  | "left"
   | "room_gone"
   | "room_started"
   | "room_full"
@@ -33,27 +35,27 @@ export function roomErrorMessage(code: RoomErrorCode): string {
   switch (code) {
     case "invalid_name":
     case "need_name":
-      return "表示名は1文字以上40文字以内にしてください。";
+      return "表示名は1〜40文字にしてください。";
     case "invalid_participant":
-      return "参加者の識別子が不正です。ページを読み込み直してください。";
+      return "参加者を確認できません。ページを読み込み直してください。";
     case "room_gone":
-      return "このルームは残っていません。最初からやり直してください。";
+      return "このルームはもうありません。最初からやり直してください。";
     case "room_full":
       return "満員です。4人までです。";
     case "room_started":
       return "開始後は参加できません。";
     case "not_host":
-      return "ホストだけが実行できます。";
+      return "ホストだけが操作できます。";
     case "not_in_room":
-      return "参加者ではありません。";
+      return "このルームの参加者ではありません。";
     case "cannot_kick_host":
       return "ホストは追い出せません。";
     case "not_enough_players":
-      return "4人揃うまで開始できません。";
+      return "4人そろうまで開始できません。";
     case "already_started":
       return "すでに開始しています。";
     case "wrong_step":
-      return "いまはその操作ができません。";
+      return "いまはこの操作ができません。";
     case "need_count_confirm":
       return "枚数を確認してから登録してください。";
     case "need_selection":
@@ -86,19 +88,32 @@ export function applyRoomServerEvent(
     };
   }
   if (event.type === "kicked") {
-    return { ...state, kicked: true, room: null, presence: "kicked" };
+    return { ...state, kicked: true, room: null, presence: "kicked", actionError: "" };
   }
-  const next: RoomConnectionState = { ...state, actionError: roomErrorMessage(event.code) };
-  if (event.code === "need_name") return { ...next, presence: "need_name" };
-  // 在室中でも、消えた卓の表示は残さない。開き直しても同じ状態は戻らない。
+  if (event.type === "left") return leaveRoomLocally(state);
+  if (event.code === "need_name") return { ...state, presence: "need_name", actionError: "" };
+  if (!state.room && event.code === "invalid_name") {
+    return { ...state, presence: "need_name", actionError: roomErrorMessage(event.code) };
+  }
+  // 在室中でも、消えた卓の表示は残さない。文言は presence 側だけにする。
   if (event.code === "room_gone") {
-    return { ...next, room: null, presence: "room_gone", stopped: true };
+    return { ...state, room: null, presence: "room_gone", stopped: true, actionError: "" };
   }
-  if (next.room) return next;
-  if (event.code === "room_started" || event.code === "room_full") {
-    return { ...next, presence: event.code, stopped: true };
+  if (!state.room && (event.code === "room_started" || event.code === "room_full")) {
+    return { ...state, presence: event.code, stopped: true, actionError: "" };
   }
-  return next;
+  return { ...state, actionError: roomErrorMessage(event.code) };
+}
+
+export function leaveRoomLocally(state: RoomConnectionState): RoomConnectionState {
+  return {
+    ...state,
+    room: null,
+    presence: "left",
+    stopped: true,
+    actionError: "",
+    pendingName: null,
+  };
 }
 
 export function applyRoomSocketClose(
@@ -108,9 +123,12 @@ export function applyRoomSocketClose(
   if (state.stopped || state.kicked) return { state, retry: false };
   if (code === KICKED_CLOSE_CODE) {
     return {
-      state: { ...state, kicked: true, room: null, presence: "kicked" },
+      state: { ...state, kicked: true, room: null, presence: "kicked", actionError: "" },
       retry: false,
     };
+  }
+  if (code === LEFT_CLOSE_CODE) {
+    return { state: leaveRoomLocally(state), retry: false };
   }
   if (code === ROOM_EXPIRED_CLOSE_CODE) {
     return {
@@ -119,7 +137,7 @@ export function applyRoomSocketClose(
         room: null,
         presence: "room_gone",
         stopped: true,
-        actionError: roomErrorMessage("room_gone"),
+        actionError: "",
       },
       retry: false,
     };

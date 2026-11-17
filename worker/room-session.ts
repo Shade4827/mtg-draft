@@ -6,6 +6,7 @@ import {
   applyClientCommand,
   createRoom,
   KICKED_CLOSE_CODE,
+  LEFT_CLOSE_CODE,
   type ParticipantRecord,
   parseClientCommand,
   ROOM_EXPIRED_CLOSE_CODE,
@@ -156,7 +157,9 @@ export class RoomSession {
     await this.persist(result);
     // 添付は参加者 ID だけ。ドラフトは SQL にあり、ここへ置くと休止後に古くなる。
     socket.serializeAttachment({ participantId: command.participantId });
-    if (result.omitParticipantId) this.closeParticipant(result.omitParticipantId);
+    if (result.omitParticipantId) {
+      this.closeParticipant(result.omitParticipantId, command.type === "leave" ? "left" : "kicked");
+    }
     if (result.broadcast) this.sendViews(result.room, result.omitParticipantId);
     else if (command.type === "hello") this.sendToParticipant(result.room, command.participantId);
     else this.sendView(socket, result.room, command.participantId);
@@ -327,10 +330,16 @@ export class RoomSession {
     }
     if (mutation.kind === "join") {
       this.insertParticipant(mutation.participant);
+      this.sql("UPDATE room SET host_participant_id = ? WHERE id = 1", mutation.hostParticipantId);
       return;
     }
     if (mutation.kind === "kick") {
       this.sql("DELETE FROM participants WHERE participant_id = ?", mutation.targetId);
+      return;
+    }
+    if (mutation.kind === "leave") {
+      this.sql("DELETE FROM participants WHERE participant_id = ?", mutation.targetId);
+      this.sql("UPDATE room SET host_participant_id = ? WHERE id = 1", mutation.hostParticipantId);
       return;
     }
     if (mutation.kind === "start") {
@@ -360,13 +369,14 @@ export class RoomSession {
     );
   }
 
-  private closeParticipant(participantId: string): void {
-    const event: ServerEvent = { type: "kicked" };
+  private closeParticipant(participantId: string, reason: "kicked" | "left"): void {
+    const event: ServerEvent = reason === "left" ? { type: "left" } : { type: "kicked" };
+    const code = reason === "left" ? LEFT_CLOSE_CODE : KICKED_CLOSE_CODE;
     for (const socket of this.options.sockets()) {
       if (attachedParticipantId(socket) !== participantId) continue;
       this.send(socket, event);
       try {
-        socket.close(KICKED_CLOSE_CODE, "kicked");
+        socket.close(code, reason);
       } catch {
         // 閉じたソケットは無視する。卓の行は残る。
       }

@@ -19,7 +19,13 @@ import {
   type PoolCardArt,
 } from "#shared/deck-list";
 import type { DraftPublicView, PhysicalCard, YourDraftView } from "#shared/draft-room";
-import { composerWarning, needsConfirm } from "../display/draft-board-display";
+import {
+  cardSearchError,
+  composerWarning,
+  deckListLookupError,
+  needsConfirm,
+  poolArtLoadError,
+} from "../display/draft-board-display";
 import DraftBoardView from "./DraftBoardView.vue";
 
 const props = defineProps<{
@@ -141,8 +147,7 @@ async function loadPoolArt(seq: number, oracleIds: string[]): Promise<void> {
     poolArt.value = cards;
   } catch {
     if (seq !== artSeq) return;
-    poolArtError.value =
-      "カード画像を読み込めません。ローカルではカードデータの取り込みが必要です。テキストはそのまま保存できます。";
+    poolArtError.value = poolArtLoadError;
     poolArt.value = [];
   } finally {
     if (seq === artSeq) poolArtBusy.value = false;
@@ -175,7 +180,7 @@ async function runSearch(value: string): Promise<void> {
     results.value = response.cards;
   } catch {
     if (controller !== current) return;
-    searchError.value = "カード検索が使えません。ローカルではカードデータの取り込みが必要です。";
+    searchError.value = cardSearchError;
     results.value = [];
   } finally {
     if (controller === current) searching.value = false;
@@ -245,8 +250,7 @@ async function resolveList(): Promise<void> {
     });
   } catch {
     if (current !== lookupSeq) return;
-    deckListError.value =
-      "カードデータの照合に失敗しました。ローカルではカードデータの取り込みが必要です。";
+    deckListError.value = deckListLookupError;
     deckList.value = null;
     matchedEntries.value = [];
   } finally {

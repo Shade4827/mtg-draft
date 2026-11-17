@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { initialDraft, type PhysicalCard } from "../shared/draft-progress";
 import {
   KICKED_CLOSE_CODE,
+  LEFT_CLOSE_CODE,
   parseServerEvent,
   ROOM_EXPIRED_CLOSE_CODE,
   type RoomView,
@@ -458,6 +459,34 @@ describe("Durable Object の SQLite", () => {
     expect(beta.closeCode).toBe(KICKED_CLOSE_CODE);
     expect(lastEvent(beta).type).toBe("kicked");
     expect(lastState(hostAgain).participants).toHaveLength(1);
+    expect(cleanupAt(h.store)).toBe(h.clock.now + ROOM_RETENTION_MS);
+  });
+
+  it("開始前の退室は参加者を外し、ホストが抜けると次の人へ渡す", async () => {
+    const h = harness();
+    const session = h.open();
+    await boot(session);
+    await session.create({ participantId: people.host, displayName: "ホスト" });
+    const host = new FakeSocket();
+    const beta = new FakeSocket();
+    const gamma = new FakeSocket();
+    h.sockets.push(host, beta, gamma);
+    await session.handleMessage(host, hello(people.host));
+    h.clock.now += 1_000;
+    await session.handleMessage(beta, hello(people.beta, "B"));
+    h.clock.now += 1_000;
+    await session.handleMessage(gamma, hello(people.gamma, "C"));
+    h.clock.now += 1_000;
+    await session.handleMessage(host, text({ type: "leave", participantId: people.host }));
+    expect(host.closeCode).toBe(LEFT_CLOSE_CODE);
+    expect(host.closeReason).toBe("left");
+    expect(lastEvent(host)).toEqual({ type: "left" });
+    const view = lastState(beta);
+    expect(view.hostParticipantId).toBe(people.beta);
+    expect(view.participants.map((participant) => participant.participantId)).toEqual([
+      people.beta,
+      people.gamma,
+    ]);
     expect(cleanupAt(h.store)).toBe(h.clock.now + ROOM_RETENTION_MS);
   });
 

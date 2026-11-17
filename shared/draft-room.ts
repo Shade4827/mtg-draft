@@ -34,6 +34,9 @@ export const KICKED_CLOSE_CODE = 4001;
 // 保持期限が切れてストレージを消した。状態は残っていない。
 export const ROOM_EXPIRED_CLOSE_CODE = 4002;
 
+// 自分から退室した。追い出しとは閉じる理由を分け、画面の状態も分ける。
+export const LEFT_CLOSE_CODE = 4003;
+
 const PARTICIPANT_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export type Phase = "lobby" | "started";
@@ -89,8 +92,9 @@ export type RoomErrorCode =
 export type RoomMutation =
   | { kind: "none" }
   | { kind: "create"; participant: ParticipantRecord }
-  | { kind: "join"; participant: ParticipantRecord }
+  | { kind: "join"; participant: ParticipantRecord; hostParticipantId: string }
   | { kind: "kick"; targetId: string }
+  | { kind: "leave"; targetId: string; hostParticipantId: string }
   | {
       kind: "start";
       seats: { participantId: string; seat: number }[];
@@ -111,13 +115,15 @@ export type RoomCommandResult =
 export type ClientCommand =
   | { type: "hello"; participantId: string; displayName?: string }
   | { type: "kick"; participantId: string; targetId: string }
+  | { type: "leave"; participantId: string }
   | { type: "start"; participantId: string; mode: DraftMode }
   | DraftClientCommand;
 
 export type ServerEvent =
   | { type: "state"; room: RoomView }
   | { type: "error"; code: RoomErrorCode }
-  | { type: "kicked" };
+  | { type: "kicked" }
+  | { type: "left" };
 
 export interface RoomCommandOptions {
   now: number;
@@ -196,6 +202,7 @@ export function applyClientCommand(
 ): RoomCommandResult {
   if (command.type === "hello") return applyHello(existing, command, options.now);
   if (command.type === "kick") return applyKick(existing, command);
+  if (command.type === "leave") return applyLeave(existing, command);
   if (command.type === "start") return applyStart(existing, command, options.random);
   return applyDraft(existing, command, options);
 }
@@ -274,6 +281,7 @@ export function parseClientCommand(value: unknown): ClientCommand | null {
     if (typeof record.targetId !== "string") return null;
     return { type: "kick", participantId: record.participantId, targetId: record.targetId };
   }
+  if (record.type === "leave") return { type: "leave", participantId: record.participantId };
   return null;
 }
 
@@ -281,6 +289,7 @@ export function parseServerEvent(value: unknown): ServerEvent | null {
   if (!value || typeof value !== "object") return null;
   const record = value as Record<string, unknown>;
   if (record.type === "kicked") return { type: "kicked" };
+  if (record.type === "left") return { type: "left" };
   if (record.type === "error" && isRoomErrorCode(record.code)) {
     return { type: "error", code: record.code };
   }
@@ -311,11 +320,50 @@ function applyHello(
     seat: null,
     joinedAt: now,
   };
+  const participants = [...existing.participants, participant];
+  const hostPresent = existing.participants.some(
+    (member) => member.participantId === existing.hostParticipantId,
+  );
+  const hostParticipantId = hostPresent ? existing.hostParticipantId : command.participantId;
   return succeed(
-    { ...existing, participants: [...existing.participants, participant] },
-    { kind: "join", participant },
+    { ...existing, hostParticipantId, participants },
+    { kind: "join", participant, hostParticipantId },
     true,
   );
+}
+
+// 開始前だけ席を空ける。開始後の席はドラフトに必要なので、ここでは外さない。
+function applyLeave(
+  existing: RoomRecord | null,
+  command: Extract<ClientCommand, { type: "leave" }>,
+): RoomCommandResult {
+  if (!isParticipantId(command.participantId)) return fail("invalid_participant");
+  if (!existing) return fail("room_gone");
+  if (existing.phase !== "lobby") return fail("already_started");
+  if (!findParticipant(existing, command.participantId)) return fail("not_in_room");
+  const participants = existing.participants.filter(
+    (participant) => participant.participantId !== command.participantId,
+  );
+  const hostParticipantId =
+    existing.hostParticipantId === command.participantId
+      ? (nextHostId(participants) ?? existing.hostParticipantId)
+      : existing.hostParticipantId;
+  return succeed(
+    { ...existing, hostParticipantId, participants },
+    { kind: "leave", targetId: command.participantId, hostParticipantId },
+    true,
+    command.participantId,
+  );
+}
+
+function nextHostId(participants: readonly ParticipantRecord[]): string | null {
+  const ordered = [...participants].sort((left, right) => {
+    if (left.joinedAt !== right.joinedAt) return left.joinedAt - right.joinedAt;
+    if (left.participantId < right.participantId) return -1;
+    if (left.participantId > right.participantId) return 1;
+    return 0;
+  });
+  return ordered[0]?.participantId ?? null;
 }
 
 function applyKick(
