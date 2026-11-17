@@ -4,7 +4,7 @@
 
 公開先は Cloudflare Workers 上の [draft.shade4827.net](https://draft.shade4827.net) です。個人サイト [shade4827.net](https://github.com/Shade4827/shade4827.net) とは別の Worker にします。
 
-いま入っているのは **ステップ 1（基盤）**、**ステップ 2（カード検索）**、ルームの作成・参加・席順、パック登録とピック・パス、それにドラフト状態の永続化と期限後の削除です。トップページでカード名を検索でき、ルームを作れます。疎通確認用の `GET /api/health` もあります。仕様は [docs/draft-room.md](docs/draft-room.md) です。
+いま入っているのは **ステップ 1（基盤）**、**ステップ 2（カード検索）**、ルームの作成・参加・席順、パック登録とピック・パス、ドラフト状態の永続化と期限後の削除、それに終了後のプール保存です。トップページでカード名を検索でき、ルームを作れます。疎通確認用の `GET /api/health` もあります。仕様は [docs/draft-room.md](docs/draft-room.md) です。
 
 ## 技術スタック
 
@@ -98,6 +98,8 @@ vp run storybook
 
 新しい状態を足すときは `stories/` に story を追加します。モックは `stories/fixtures.ts` に、`shared/` の型へ合わせて置きます。`oracleId` や参加者 ID は UUID にします。トップは `HomeScreen` の args、ルームは `roomStory` に接続状態と、必要なときだけ `DraftBoardView` の状態を渡します。サイドバーの名前は story の `name` に文字列で書きます。接続や検索の処理は story から呼びません。表示用の型は `app/display/` にあります。
 
+終了後のプールは「ルーム/終了後のプール」です。言語を選んで「テキストで保存」または「HTMLで保存」を押すと、そのファイルを保存できます。テキストは枚数とカード名だけです。HTML の画像 URL は Scryfall のものです。ファイルを開くと、その画像を Scryfall から読み込みます。
+
 静的ファイルは `vp run build-storybook` で `storybook-static/` に出ます。このディレクトリはコミットしません。Storybook は Nuxt のモジュールではないので、Workers の本番ビルドには入りません。公開やデプロイはしません。
 
 開発中の疎通確認:
@@ -162,7 +164,29 @@ curl -s http://localhost:8787/api/cards/deck-list \
   -d '{"names":["Lightning Bolt","稲妻"]}'
 ```
 
-7. 手元のカードを選んで「確定」します。確定は取り消せません。次の席は受け取り待ちになり、自分のピックを確定したあと、溜まっているパックを受け取ります。1 巡目と 3 巡目は席番号が増える向き、2 巡目は減る向きです。3 巡が終わると、自分のピックだけが表示されます。
+7. 手元のカードを選んで「確定」します。確定は取り消せません。次の席は受け取り待ちになり、自分のピックを確定したあと、溜まっているパックを受け取ります。1 巡目と 3 巡目は席番号が増える向き、2 巡目は減る向きです。3 巡が終わると、自分のピックだけが表示されます。そこから、自分のプールをテキストか HTML で保存できます。言語は日本語か英語です。日本語名がカードデータに無いカードは英語名になります。テキストの 1 行は枚数とカード名だけです。セット略号とコレクター番号は入れません。
+
+   日本語の例:
+
+   ```text
+   2 稲妻
+   1 Island
+   ```
+
+   同じプールの英語の例:
+
+   ```text
+   2 Lightning Bolt
+   1 Island
+   ```
+
+   HTML は各カードの画像と Scryfall へのリンクです。ファイルにスクリプトはなく、画像の URL はカードデータに保存された Scryfall の URL だけを使います。ファイルを開くと、画像は Scryfall から読み込まれます。名前は、パックを登録したときに卓へ保存した英語名と日本語名です。画像の照合は `POST /api/cards/pool-art` で、卓の状態には画像 URL を足しません。
+
+   ```bash
+   curl -s http://localhost:8787/api/cards/pool-art \
+     -H 'content-type: application/json' \
+     -d '{"oracleIds":["11111111-1111-4111-8111-000000000001"]}'
+   ```
 
 再読み込み、切断、別タブでも、サーバに卓が残っていれば最後の状態が届きます。未開始、進行中、3 巡が終わったあと、どの卓も最後の操作から 24 時間で Durable Object のストレージが消え、それ以降は最初からやり直します。待っている間のポーリングはありません。期間の詳細は [docs/draft-room.md](docs/draft-room.md) の「実装で置いたこと」です。
 
@@ -179,7 +203,7 @@ docs/                ルームとドラフトの仕様
 .storybook/          Storybook の設定。アプリのビルドには入らない
 stories/             画面状態の story とモック
 app/                 Nuxt の UI。トップページとルーム
-server/api/          Nitro のサーバールート。health、カード検索、デッキリストの照合、ルーム作成
+server/api/          Nitro のサーバールート。health、カード検索、デッキリストの照合、プールの画像、ルーム作成
 server/utils/        D1 と Durable Object へアクセスするサーバ専用の関数
 worker/              Durable Object の DraftRoom と、本番ビルドの Worker 入口
 shared/              クライアントとサーバで共有するコード（正規化、マージ、検索 SQL、デッキリスト、ルーム規則）

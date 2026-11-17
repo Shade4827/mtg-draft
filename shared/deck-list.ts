@@ -1,5 +1,6 @@
 // MTG Arena と Moxfield のデッキリスト。
 // 枚数とカード名を読み、同じ形で書き出す。セット略号とコレクター番号は捨てる。
+// プールの HTML はスクリプトを置かない。カード名はエスケープし、画像とページの URL は Scryfall だけを使う。
 
 import { MAX_CARD_NAME_LENGTH } from "./draft-progress";
 import { normalizeForSearch } from "./search-text";
@@ -328,6 +329,164 @@ export function formatDeckList(
     else groups.push({ card, count: 1 });
   }
   return groups.map((group) => formatDeckListLine(group.card, language, group.count)).join("\n");
+}
+
+export interface PoolCardArt {
+  oracleId: string;
+  imageNormal: string | null;
+  imageNormalBack: string | null;
+}
+
+export interface PoolHtmlCard extends DeckListPrintable {
+  oracleId: string;
+}
+
+const ORACLE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const IMAGE_HOSTS = new Set(["cards.scryfall.io", "img.scryfall.com"]);
+
+export function isPoolOracleId(value: string): boolean {
+  return ORACLE_ID.test(value);
+}
+
+export function trustedScryfallImageUrl(value: string | null | undefined): string | null {
+  if (!value || hasUnsafeImageChar(value)) return null;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:") return null;
+  if (url.username !== "" || url.password !== "") return null;
+  if (!IMAGE_HOSTS.has(url.hostname)) return null;
+  if (/[<>"'\\]/.test(url.href)) return null;
+  return url.href;
+}
+
+export function scryfallOraclePageUrl(oracleId: string): string | null {
+  if (!isPoolOracleId(oracleId)) return null;
+  return `https://scryfall.com/search?q=oracleid%3A${oracleId}`;
+}
+
+export function formatPoolHtml(
+  cards: readonly PoolHtmlCard[],
+  language: DeckListLanguage,
+  art: readonly PoolCardArt[] = [],
+): string {
+  const images = new Map<string, PoolFaces>();
+  for (const item of art) {
+    if (!isPoolOracleId(item.oracleId)) continue;
+    images.set(item.oracleId, {
+      front: trustedScryfallImageUrl(item.imageNormal),
+      back: trustedScryfallImageUrl(item.imageNormalBack),
+    });
+  }
+
+  const title = language === "ja" ? "ドラフトプール" : "Draft pool";
+  const note =
+    language === "ja" ? "画像は Scryfall から読み込みます。" : "Images are loaded from Scryfall.";
+  const items = groupPool(cards)
+    .map((group) => renderPoolItem(group, language, images.get(group.oracleId)))
+    .join("\n");
+
+  return `<!DOCTYPE html>
+<html lang="${language === "ja" ? "ja" : "en"}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https://cards.scryfall.io https://img.scryfall.com; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>${escapeHtml(title)}</title>
+<style>
+  body { margin: 1.5rem; color: #1c1915; background: #f4f0e6; font-family: sans-serif; }
+  h1 { font-size: 1.4rem; }
+  ul { margin: 1rem 0 0; padding: 0; list-style: none; }
+  li { margin: 0 0 1.5rem; }
+  p { margin: 0.25rem 0; }
+  img { display: inline-block; width: 12rem; height: auto; margin: 0.4rem 0.6rem 0 0; vertical-align: top; }
+  a { color: #1c1915; }
+</style>
+</head>
+<body>
+<h1>${escapeHtml(title)}</h1>
+<p>${escapeHtml(note)}</p>
+<ul>
+${items}
+</ul>
+</body>
+</html>
+`;
+}
+
+interface PoolFaces {
+  front: string | null;
+  back: string | null;
+}
+
+interface PoolGroup {
+  oracleId: string;
+  card: DeckListPrintable;
+  count: number;
+}
+
+function groupPool(cards: readonly PoolHtmlCard[]): PoolGroup[] {
+  const groups: PoolGroup[] = [];
+  for (const card of cards) {
+    const found = groups.find((group) => group.oracleId === card.oracleId);
+    if (found) {
+      found.count += 1;
+      continue;
+    }
+    groups.push({ oracleId: card.oracleId, card, count: 1 });
+  }
+  return groups;
+}
+
+function renderPoolItem(
+  group: PoolGroup,
+  language: DeckListLanguage,
+  art: PoolFaces | undefined,
+): string {
+  const name = printableName(group.card, language);
+  const line = escapeHtml(formatDeckListLine(group.card, language, group.count));
+  const page = scryfallOraclePageUrl(group.oracleId);
+  const images = art ? imageTags(name, language, art) : "";
+  const linkLabel = language === "ja" ? "Scryfallで開く" : "Open on Scryfall";
+  const link = page
+    ? `<a href="${escapeHtml(page)}" rel="noreferrer">${images}${escapeHtml(linkLabel)}</a>`
+    : images;
+  return `<li><p>${line}</p>${link}</li>`;
+}
+
+function imageTags(name: string, language: DeckListLanguage, art: PoolFaces): string {
+  const tags: string[] = [];
+  if (art.front) tags.push(imageTag(art.front, name));
+  if (art.back) {
+    const backName = language === "ja" ? `${name}（裏面）` : `${name} (back)`;
+    tags.push(imageTag(art.back, backName));
+  }
+  return tags.join("");
+}
+
+function imageTag(src: string, alt: string): string {
+  return `<img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" referrerpolicy="no-referrer">`;
+}
+
+function hasUnsafeImageChar(value: string): boolean {
+  for (const char of value) {
+    const code = char.codePointAt(0) ?? 0;
+    if (code <= 0x1f || code === 0x7f || char.trim() !== char) return true;
+    if (char === "<" || char === ">" || char === '"' || char === "'" || char === "\\") return true;
+  }
+  return false;
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 function normalizeLine(raw: string): string {

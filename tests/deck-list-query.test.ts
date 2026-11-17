@@ -3,6 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vite-plus/test";
 import { cardMatchesDeckName } from "../shared/deck-list";
 import { deckListExactQueries, deckListFoldQueries } from "../shared/deck-list-query";
+import { poolArtQueries } from "../shared/pool-art-query";
 import { mergeCards, type ScryfallPrinting } from "../shared/merge-cards";
 import type { SqlQuery } from "../shared/card-query";
 
@@ -65,6 +66,30 @@ describe("deck list lookup", () => {
     const [query] = deckListExactQueries("b", ["Lightning Bolt"]);
     expect(query?.sql.includes("Lightning")).toBe(false);
     expect(query?.params).toContain("Lightning Bolt");
+  });
+
+  it("oracle_id の画像だけを返し、セット略号は読まない", () => {
+    const bolt = "11111111-1111-4111-8111-000000000001";
+    const delver = "11111111-1111-4111-8111-000000000005";
+    const [query] = poolArtQueries("b", [bolt, bolt, "not-an-id", `${bolt}' OR '1'='1`, delver]);
+    expect(query?.sql.toLowerCase().includes("set_code")).toBe(false);
+    expect(query?.sql.includes(bolt)).toBe(false);
+    expect(query?.params).toEqual([bolt, delver]);
+    const rows = db.prepare(query?.sql ?? "").all(...(query?.params ?? [])) as Array<{
+      oracle_id: string;
+      image_normal: string | null;
+      image_normal_back: string | null;
+    }>;
+    const byId = new Map(rows.map((row) => [row.oracle_id, row]));
+    expect(byId.get(bolt)?.image_normal).toBe("https://cards.scryfall.io/normal/clu.jpg");
+    expect(byId.get(bolt)?.image_normal_back).toBeNull();
+    expect(byId.get(delver)?.image_normal).toBe(
+      "https://cards.scryfall.io/normal/front/delver.jpg",
+    );
+    expect(byId.get(delver)?.image_normal_back).toBe(
+      "https://cards.scryfall.io/normal/back/delver.jpg",
+    );
+    expect(rows).toHaveLength(2);
   });
 });
 

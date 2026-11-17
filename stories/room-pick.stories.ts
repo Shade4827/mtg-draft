@@ -1,6 +1,15 @@
 import type { Meta } from "@storybook/vue3-vite";
 import RoomScreen from "../app/components/RoomScreen.vue";
-import { IDS, draftScene, hand, joined, roundPools, selectedCardId } from "./fixtures";
+import {
+  IDS,
+  downloadPool,
+  downloadPoolArt,
+  draftScene,
+  hand,
+  joined,
+  roundPools,
+  selectedCardId,
+} from "./fixtures";
 import { roomStory } from "./render-room";
 
 const meta = {
@@ -77,7 +86,8 @@ const done = draftScene({
   mode: "self",
   confirmedCount: 15,
   registeredPackCount: 0,
-  you: { pool: roundPools.later },
+  you: { pool: downloadPool },
+  form: { poolArt: downloadPoolArt },
 });
 
 export const YourTurn = { name: "自分の番", ...roomStory(joined(yourTurn), yourTurn) };

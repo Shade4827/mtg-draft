@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref, watch } from "vue";
 import type { CardSummary } from "#shared/cards";
+import { formatDeckList, formatPoolHtml, type DeckListLanguage } from "#shared/deck-list";
 import {
   cardLabel,
   composerWarning,
@@ -34,6 +35,14 @@ const form = computed(() => ({
 const heading = computed(() => directionText(props.draft));
 const confirm = computed(() => needsConfirm(form.value));
 const warning = computed(() => composerWarning(form.value));
+const language = ref<DeckListLanguage>(props.poolLanguage);
+
+watch(
+  () => props.poolLanguage,
+  (value) => {
+    language.value = value;
+  },
+);
 
 function textValue(event: Event): string {
   return event.target instanceof HTMLInputElement ? event.target.value : "";
@@ -49,6 +58,36 @@ function checkedValue(event: Event): boolean {
 
 function resultLabel(card: CardSummary): string {
   return card.nameJa ? `${card.nameJa}（${card.nameEn}）` : card.nameEn;
+}
+
+function saveText(): void {
+  const text = formatDeckList(props.you.pool, language.value);
+  saveFile(
+    `draft-pool-${language.value}.txt`,
+    text.length > 0 ? `${text}\n` : "",
+    "text/plain;charset=utf-8",
+  );
+}
+
+function saveHtml(): void {
+  saveFile(
+    `draft-pool-${language.value}.html`,
+    formatPoolHtml(props.you.pool, language.value, props.poolArt),
+    "text/html;charset=utf-8",
+  );
+}
+
+function saveFile(filename: string, contents: string, mime: string): void {
+  const blob = new Blob([contents], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.rel = "noopener";
+  document.body.append(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
 }
 </script>
 
@@ -211,6 +250,30 @@ function resultLabel(card: CardSummary): string {
       <ul>
         <li v-for="item in you.pool" :key="item.cardId">{{ cardLabel(item) }}</li>
       </ul>
+      <div v-if="draft.step === 'complete'" class="export">
+        <fieldset class="language">
+          <legend>保存する言語</legend>
+          <div class="choices">
+            <label class="check">
+              <input v-model="language" name="pool-language" type="radio" value="ja" />
+              日本語
+            </label>
+            <label class="check">
+              <input v-model="language" name="pool-language" type="radio" value="en" />
+              英語
+            </label>
+          </div>
+        </fieldset>
+        <p class="hint">日本語名が無いカードは英語名で保存します。セットと番号は入れません。</p>
+        <div class="actions">
+          <button type="button" @click="saveText">テキストで保存</button>
+          <button type="button" :disabled="poolArtBusy" @click="saveHtml">
+            {{ poolArtBusy ? "画像を読み込んでいます…" : "HTMLで保存" }}
+          </button>
+        </div>
+        <p v-if="poolArtError" class="hint">{{ poolArtError }}</p>
+        <p class="hint">HTMLを開くと、画像を Scryfall から読み込みます。</p>
+      </div>
     </div>
   </section>
 </template>
@@ -227,6 +290,7 @@ ul {
 .hint,
 button,
 label,
+legend,
 h3 {
   font-family: ui-sans-serif, system-ui, sans-serif;
 }
@@ -324,5 +388,27 @@ li button {
 
 .tag {
   font-size: 0.8rem;
+}
+
+.language {
+  margin: 1rem 0 0;
+  padding: 0.45rem 0.8rem 0.7rem;
+  border: 1px solid #e0d8cb;
+  border-radius: 0.4rem;
+}
+
+legend {
+  padding: 0 0.3rem;
+  font-size: 0.85rem;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+}
+
+.language .check {
+  margin: 0;
 }
 </style>
