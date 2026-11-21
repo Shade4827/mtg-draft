@@ -2,6 +2,7 @@
 import type { HomeScreenProps } from "../display/home-screen";
 import AppIcon from "./AppIcon.vue";
 import AppShell from "./AppShell.vue";
+import PassDiagram from "./PassDiagram.vue";
 
 defineProps<HomeScreenProps>();
 
@@ -21,31 +22,14 @@ function textValue(event: Event): string {
       <section class="intro">
         <h1>ルームを作る</h1>
         <p class="muted">参加する人には、作ったあとのリンクを渡します。</p>
-        <svg class="sketch" viewBox="0 0 360 240" aria-hidden="true">
-          <rect width="360" height="240" rx="20" fill="#1a1a1e" />
-          <ellipse cx="180" cy="124" rx="78" ry="46" fill="#c81e2c" />
-          <g fill="#f4f4f5" stroke="#3a3a42" stroke-width="2">
-            <rect x="154" y="96" width="36" height="48" rx="4" transform="rotate(-8 172 120)" />
-            <rect x="166" y="92" width="36" height="48" rx="4" />
-            <rect x="178" y="96" width="36" height="48" rx="4" transform="rotate(8 196 120)" />
-          </g>
-          <g fill="#2a2a30" stroke="#f4f4f5" stroke-width="2">
-            <rect x="148" y="22" width="64" height="28" rx="14" />
-            <rect x="148" y="186" width="64" height="28" rx="14" />
-            <rect x="28" y="104" width="64" height="28" rx="14" />
-            <rect x="268" y="104" width="64" height="28" rx="14" />
-          </g>
-          <g fill="#ffd5d8">
-            <circle cx="168" cy="36" r="4" />
-            <circle cx="192" cy="36" r="4" />
-            <circle cx="168" cy="200" r="4" />
-            <circle cx="192" cy="200" r="4" />
-            <circle cx="48" cy="118" r="4" />
-            <circle cx="72" cy="118" r="4" />
-            <circle cx="288" cy="118" r="4" />
-            <circle cx="312" cy="118" r="4" />
-          </g>
-        </svg>
+        <div class="pass-row">
+          <PassDiagram
+            direction="ccw"
+            title="1巡目・3巡目"
+            caption="左へ渡します。席は 1→2→3→4 です。"
+          />
+          <PassDiagram direction="cw" title="2巡目" caption="右へ渡します。席は 1→4→3→2 です。" />
+        </div>
       </section>
       <form class="panel form" @submit.prevent="emit('create')">
         <label class="field">
@@ -84,9 +68,16 @@ function textValue(event: Event): string {
   gap: 0.8rem;
 }
 
-.sketch {
-  width: min(100%, 420px);
-  height: auto;
+.pass-row {
+  display: grid;
+  gap: 0.75rem;
+}
+
+@media (min-width: 520px) {
+  .pass-row {
+    grid-template-columns: 1fr 1fr;
+    max-width: 28rem;
+  }
 }
 
 .form {

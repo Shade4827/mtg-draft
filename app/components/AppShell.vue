@@ -26,9 +26,7 @@ watch(
   <div class="shell">
     <header class="shell-bar">
       <NuxtLink class="brand" to="/">
-        <span class="brand-mark" aria-hidden="true"
-          ><span></span><span></span><span></span><span></span
-        ></span>
+        <AppIcon name="orbit" />
         <span>{{ site.name }}</span>
       </NuxtLink>
       <button type="button" class="btn btn-ghost btn-small" @click="help = true">
@@ -46,7 +44,8 @@ watch(
       <p class="legal">{{ fanContentNotice }}</p>
       <p>
         <a :href="fanContentPolicyUrl">Fan Content Policy</a>
-        · カードデータと画像は <a :href="scryfallUrl">Scryfall</a> を使っています。
+        · カードデータと画像は <a :href="scryfallUrl">Scryfall</a> を使っています。 ·
+        <NuxtLink to="/licenses">ライセンス</NuxtLink>
       </p>
       <p>{{ site.host }}</p>
       <p v-if="metaError" class="error-banner" role="alert">

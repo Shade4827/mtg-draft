@@ -1,18 +1,20 @@
 <script setup lang="ts">
+import type { IconName } from "./AppIcon.vue";
 import AppIcon from "./AppIcon.vue";
+import PassDiagram from "./PassDiagram.vue";
 
 defineProps<{ open: boolean }>();
 
 const emit = defineEmits<{ close: [] }>();
 
-const steps = [
-  { name: "create", title: "ルームを作る", text: "表示名を入れて作ります。" },
-  { name: "join", title: "参加", text: "リンクを開き、表示名を入れます。" },
-  { name: "register", title: "パックを登録", text: "開封したカードを入れます。" },
-  { name: "pick", title: "ピック", text: "1枚選んで確定します。" },
-  { name: "pass", title: "パス", text: "残りを隣へ渡します。" },
-  { name: "save", title: "保存", text: "自分のピックを書き出します。" },
-] as const;
+const steps: { icon: IconName; title: string; text: string }[] = [
+  { icon: "plus", title: "ルームを作る", text: "表示名を入れて作ります。" },
+  { icon: "enter", title: "参加", text: "リンクを開き、表示名を入れます。" },
+  { icon: "layers", title: "パックを登録", text: "開封したカードを入れます。" },
+  { icon: "check", title: "ピック", text: "1枚選んで確定します。" },
+  { icon: "pass", title: "パス", text: "残りを隣の席へ渡します。" },
+  { icon: "download", title: "保存", text: "自分のピックを書き出します。" },
+];
 </script>
 
 <template>
@@ -33,48 +35,10 @@ const steps = [
       </div>
 
       <ol class="flow">
-        <li v-for="(step, index) in steps" :key="step.name">
-          <svg class="glyph" viewBox="0 0 64 64" aria-hidden="true">
-            <rect x="1" y="1" width="62" height="62" rx="16" fill="#2a1518" />
-            <g
-              fill="none"
-              stroke="#ff9aa2"
-              stroke-width="2.2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <template v-if="step.name === 'create'">
-                <rect x="18" y="16" width="28" height="32" rx="6" />
-                <path d="M32 26v12M26 32h12" />
-              </template>
-              <template v-else-if="step.name === 'join'">
-                <circle cx="24" cy="26" r="6" />
-                <circle cx="42" cy="26" r="6" />
-                <path d="M14 46c2-6 6-8 10-8s8 2 10 8M34 46c2-6 5-8 8-8s6 2 8 8" />
-              </template>
-              <template v-else-if="step.name === 'register'">
-                <rect x="16" y="28" width="26" height="16" rx="3" />
-                <rect x="20" y="22" width="26" height="16" rx="3" />
-                <rect x="24" y="16" width="26" height="16" rx="3" />
-              </template>
-              <template v-else-if="step.name === 'pick'">
-                <rect x="14" y="18" width="12" height="16" rx="2" />
-                <rect x="28" y="16" width="14" height="20" rx="2" />
-                <rect x="44" y="18" width="8" height="16" rx="2" />
-                <path d="m31 42 4 5 8-10" />
-              </template>
-              <template v-else-if="step.name === 'pass'">
-                <circle cx="32" cy="32" r="14" />
-                <path d="M40 22c6 4 8 10 6 16" />
-                <path d="m44 34 4 2-4 4" />
-              </template>
-              <template v-else>
-                <path d="M22 16h14l8 8v24H22z" />
-                <path d="M36 16v8h8" />
-                <path d="M32 30v12M27 37l5 5 5-5" />
-              </template>
-            </g>
-          </svg>
+        <li v-for="(step, index) in steps" :key="step.icon">
+          <span class="step-icon">
+            <AppIcon :name="step.icon" />
+          </span>
           <p class="step-no">{{ index + 1 }}</p>
           <p class="step-title">{{ step.title }}</p>
           <p class="muted">{{ step.text }}</p>
@@ -100,42 +64,18 @@ const steps = [
 
       <section class="help-block">
         <h3>パスの向き</h3>
-        <svg class="pass" viewBox="0 0 320 168" role="img" aria-label="4つの席と、左回りの矢印">
-          <rect width="320" height="168" rx="16" fill="#121214" />
-          <circle cx="160" cy="84" r="28" fill="#c81e2c" />
-          <text x="160" y="89" text-anchor="middle" fill="#fff7f7" font-size="13" font-weight="700">
-            左
-          </text>
-          <g fill="#2a2a30" stroke="#f4f4f5" stroke-width="2">
-            <circle cx="160" cy="28" r="14" />
-            <circle cx="78" cy="84" r="14" />
-            <circle cx="160" cy="140" r="14" />
-            <circle cx="242" cy="84" r="14" />
-          </g>
-          <g fill="#f4f4f5" font-size="12" font-weight="700" text-anchor="middle">
-            <text x="160" y="33">1</text>
-            <text x="78" y="89">2</text>
-            <text x="160" y="145">3</text>
-            <text x="242" y="89">4</text>
-          </g>
-          <path
-            d="M146 40C112 46 92 62 84 74"
-            fill="none"
-            stroke="#ff9aa2"
-            stroke-width="2.4"
-            stroke-linecap="round"
+        <div class="pass-row">
+          <PassDiagram
+            direction="ccw"
+            title="1巡目・3巡目"
+            caption="左へ渡します。席の番号は 1→2→3→4 です。"
           />
-          <path
-            d="m90 62-8 14 12-2"
-            fill="none"
-            stroke="#ff9aa2"
-            stroke-width="2.4"
-            stroke-linejoin="round"
+          <PassDiagram
+            direction="cw"
+            title="2巡目"
+            caption="右へ渡します。席の番号は 1→4→3→2 です。"
           />
-        </svg>
-        <p class="muted">
-          1巡目と3巡目は左へ渡します。席の番号は 1→2→3→4 です。2巡目は右へ渡します。
-        </p>
+        </div>
       </section>
 
       <section class="help-block">
@@ -189,10 +129,26 @@ const steps = [
   background: var(--surface-2);
 }
 
-.glyph {
+.step-icon {
   grid-row: 1 / span 3;
-  width: 64px;
-  height: 64px;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  background: var(--bg-accent);
+  color: var(--accent-text);
+}
+
+.pass-row {
+  display: grid;
+  gap: 0.8rem;
+}
+
+@media (min-width: 640px) {
+  .pass-row {
+    grid-template-columns: 1fr 1fr;
+  }
 }
 
 .step-no {
@@ -229,11 +185,6 @@ const steps = [
   color: var(--ink);
   font-family: ui-monospace, "Cascadia Code", "Source Code Pro", monospace;
   font-size: 0.85rem;
-}
-
-.pass {
-  width: min(100%, 320px);
-  height: auto;
 }
 
 @media (min-width: 720px) {

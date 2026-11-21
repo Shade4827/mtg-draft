@@ -146,24 +146,6 @@ a {
   text-decoration: none;
 }
 
-.brand-mark {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 2px;
-  width: 18px;
-  height: 18px;
-}
-
-.brand-mark span {
-  border-radius: 2px;
-  background: var(--accent);
-}
-
-.brand-mark span:nth-child(2),
-.brand-mark span:nth-child(3) {
-  background: #3f3f46;
-}
-
 .btn {
   display: inline-flex;
   align-items: center;
@@ -246,13 +228,11 @@ textarea:focus-visible {
 
 .icon {
   display: block;
-  width: 1.15rem;
-  height: 1.15rem;
-  fill: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  flex: none;
   stroke: currentColor;
-  stroke-width: 1.75;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  stroke-width: 2;
 }
 
 .panel {

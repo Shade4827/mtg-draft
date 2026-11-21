@@ -145,7 +145,7 @@ function saveFile(filename: string, contents: string, mime: string): void {
               class="btn btn-small btn-ghost"
               @click="emit('edit', pack.packId)"
             >
-              <AppIcon name="layers" />
+              <AppIcon name="pencil" />
               <span>編集</span>
             </button>
           </div>
