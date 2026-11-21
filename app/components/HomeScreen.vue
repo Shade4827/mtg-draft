@@ -21,11 +21,10 @@ function textValue(event: Event): string {
     <div class="home">
       <section class="intro">
         <h1>{{ site.name }}</h1>
-        <p class="lede">マジック：ザ・ギャザリングの紙パックを、手渡しせずに回す。</p>
+        <p class="lede">リアルカードでオンラインドラフトを</p>
         <ul class="points">
-          <li>開けたパックを登録して、全員の画面でピック</li>
-          <li>確定すると、残りは次の人へ</li>
-          <li>終了後のプールをテキストと HTML で保存</li>
+          <li>開けたMTGのパックを登録して、全員の画面でピック</li>
+          <li>終了後のプールを手元に保存</li>
         </ul>
       </section>
       <form class="panel form" @submit.prevent="emit('create')">
