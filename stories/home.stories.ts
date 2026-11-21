@@ -23,7 +23,7 @@ export const Help: Story = {
 };
 
 export const Creating: Story = {
-  name: "ルームを作成しています",
+  name: "部屋を作っています",
   args: { ...homeReady, displayName: "アカリ", creating: true },
 };
 
@@ -36,7 +36,7 @@ export const InvalidName: Story = {
 };
 
 export const RoomsUnavailable: Story = {
-  name: "ルームに接続できない",
+  name: "部屋を作れない",
   args: {
     ...homeReady,
     displayName: "アカリ",
@@ -45,7 +45,7 @@ export const RoomsUnavailable: Story = {
 };
 
 export const CreateFailed: Story = {
-  name: "ルームを作成できない",
+  name: "部屋の作成に失敗",
   args: {
     ...homeReady,
     displayName: "アカリ",

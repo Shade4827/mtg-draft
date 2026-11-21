@@ -50,9 +50,11 @@ watch(
       <p>{{ site.host }}</p>
       <p v-if="metaError" class="error-banner" role="alert">
         <AppIcon name="alert" />
-        <span>カードデータに接続できません。</span>
+        <span>カードデータを読み込めません。時間をおいて再度試してください。</span>
       </p>
-      <p v-else-if="meta && meta.cardCount === 0">カードデータはまだありません。</p>
+      <p v-else-if="meta && meta.cardCount === 0">
+        カードデータがまだないため、カード名を検索できません。
+      </p>
       <p v-else-if="meta">
         カードデータ更新日
         <time v-if="meta.updatedAt" :datetime="meta.updatedAt">{{

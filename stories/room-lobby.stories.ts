@@ -17,19 +17,19 @@ const guestFull = lobby(4, IDS.mina);
 const missingDraft = seatsOnly(IDS.host);
 
 export const HostShort = {
-  name: "参加後・人数不足・ホスト",
+  name: "参加後・人数不足・主催者",
   ...roomStory(joined(hostShort), hostShort),
 };
 export const GuestShort = {
-  name: "参加後・人数不足・ホスト以外",
+  name: "参加後・人数不足・参加者",
   ...roomStory(joined(guestShort), guestShort),
 };
 export const HostFull = {
-  name: "4人そろい・ホスト（開始方法の選択）",
+  name: "4人そろい・主催者（開始方法の選択）",
   ...roomStory(joined(hostFull), hostFull),
 };
 export const GuestFull = {
-  name: "4人そろい・ホスト以外",
+  name: "4人そろい・参加者",
   ...roomStory(joined(guestFull), guestFull),
 };
 export const Copied = {

@@ -25,7 +25,7 @@ const roomId = computed(() => (isRoomId(rawId.value) ? rawId.value : ""));
 const shareUrl = computed(() => new URL(`/rooms/${roomId.value}`, requestUrl.origin).href);
 
 useHead({
-  title: pageTitle("ルーム"),
+  title: pageTitle("部屋"),
   htmlAttrs: { lang: "ja" },
 });
 
@@ -158,7 +158,7 @@ function send(command: {
   mode?: "self" | "host";
 }): void {
   if (!socket || socket.readyState !== WebSocket.OPEN) {
-    actionError.value = "接続が切れています。";
+    actionError.value = "部屋との接続が切れています。自動でつなぎ直します。";
     return;
   }
   socket.send(JSON.stringify(command));

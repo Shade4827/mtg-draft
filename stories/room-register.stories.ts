@@ -194,23 +194,23 @@ export const SelfEditing = {
   ...roomStory(joined(editing), editing),
 };
 export const HostHits = {
-  name: "ホスト登録・検索結果あり",
+  name: "主催者登録・検索結果あり",
   ...roomStory(joined(hostRegister), hostRegister),
 };
 export const HostMiss = {
-  name: "ホスト登録・検索結果なし",
+  name: "主催者登録・検索結果なし",
   ...roomStory(joined(hostNoHits), hostNoHits),
 };
 export const HostConfirm = {
-  name: "ホスト登録・枚数確認待ち",
+  name: "主催者登録・枚数確認待ち",
   ...roomStory(joined(hostConfirm), hostConfirm),
 };
 export const HostWaiting = {
-  name: "ホスト登録・他席は登録待ち",
+  name: "主催者登録・他席は登録待ち",
   ...roomStory(joined(hostWaiting), hostWaiting),
 };
 export const HostWarning = {
-  name: "ホスト登録・最初のパックと枚数が違う",
+  name: "主催者登録・最初のパックと枚数が違う",
   ...roomStory(joined(hostCountWarning), hostCountWarning),
 };
 export const Round2 = {
@@ -257,7 +257,7 @@ const textViolation = draftScene({
         matchedDeckLine(2, 1, catalog.counter),
         matchedDeckLine(3, 1, catalog.birds),
       ],
-      { warning: "確認した 15 枚と違います。このまま登録できます。" },
+      { warning: "確認した 15 枚と違います。気づいたうえで、このまま登録できます。" },
     ),
   },
 });

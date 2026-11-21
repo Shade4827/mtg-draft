@@ -27,17 +27,21 @@ export interface DraftBoardViewProps extends DraftFormState {
   poolArtError: string;
 }
 
-export const cardSearchError = "カードを検索できません。";
-export const deckListLookupError = "カード名を照合できません。";
-export const poolArtLoadError = "画像を読み込めません。テキストは保存できます。";
+export const cardSearchError = "カードを検索できません。時間をおいて再度試してください。";
+export const deckListLookupError = "カード名を照合できません。時間をおいて再度試してください。";
+export const poolArtLoadError = "カード画像を読み込めません。テキストでの保存はできます。";
 
 export function roundLabel(draft: DraftPublicView): string {
   return `${draft.round}巡目`;
 }
 
-export function registerModeText(mode: DraftPublicView["mode"]): string {
-  if (mode === "host") return "ホストが4人分を登録します。";
-  return "各自が自分のパックを登録します。";
+export function registerModeText(mode: DraftPublicView["mode"], isHost: boolean): string {
+  if (mode === "host") {
+    return isHost
+      ? "あなたが、この巡の4人分のパックを登録します。"
+      : "主催者が、この巡の4人分のパックを登録します。";
+  }
+  return "あなたが、この巡の自分のパックを登録します。";
 }
 
 export function isFirstPack(state: DraftFormState): boolean {
@@ -61,14 +65,16 @@ export function composerWarning(state: DraftFormState): string {
   if (isFirstPack(state) && state.draft.confirmedCount == null) return "";
   const parts: string[] = [];
   if (!isFirstPack(state) && state.editor.length !== state.draft.confirmedCount) {
-    parts.push(`確認した ${state.draft.confirmedCount} 枚と違います。このまま登録できます。`);
+    parts.push(
+      `確認した ${state.draft.confirmedCount} 枚と違います。気づいたうえで、このまま登録できます。`,
+    );
   }
   if (
     state.you.firstPackCount != null &&
     !isFirstPack(state) &&
     state.editor.length !== state.you.firstPackCount
   ) {
-    parts.push(`最初のパックは ${state.you.firstPackCount} 枚です。`);
+    parts.push(`最初に登録したパックは ${state.you.firstPackCount} 枚です。`);
   }
   return parts.join("");
 }
@@ -78,7 +84,7 @@ export function cardLabel(card: PhysicalCard): string {
 }
 
 export function warningText(code: string): string {
-  if (code === "confirmed_count") return "枚数が違います";
-  if (code === "first_pack") return "最初のパックと違います";
+  if (code === "confirmed_count") return "確認した枚数と違います";
+  if (code === "first_pack") return "最初のパックと枚数が違います";
   return code;
 }

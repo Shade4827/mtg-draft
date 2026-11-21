@@ -12,7 +12,9 @@ defineProps<{
   <AppShell :meta-error="metaError">
     <article class="licenses">
       <h1>ライセンス</h1>
-      <p class="muted">{{ site.name }} がブラウザに配信する外部の素材とライブラリです。</p>
+      <p class="muted">
+        {{ site.name }} が画面で使っているカードデータ、フォント、アイコンの権利表記です。
+      </p>
 
       <section class="panel stack">
         <h2>カードデータとファンコンテンツ</h2>

@@ -15,11 +15,11 @@ export interface RoomScreenProps {
 export function presenceNotice(presence: RoomPresence): string {
   switch (presence) {
     case "connecting":
-      return "接続しています…";
+      return "部屋に接続しています…";
     case "reconnecting":
-      return "再接続しています…";
+      return "部屋に再接続しています…";
     case "invalid":
-      return "このリンクのルームは見つかりません。";
+      return "このリンクの部屋は見つかりません。トップから新しく作れます。";
     case "room_gone":
       return roomErrorMessage("room_gone");
     case "room_started":
@@ -27,9 +27,9 @@ export function presenceNotice(presence: RoomPresence): string {
     case "room_full":
       return roomErrorMessage("room_full");
     case "kicked":
-      return "ルームから出されました。";
+      return "主催者に、この部屋から出されました。";
     case "left":
-      return "退室しました。";
+      return "この部屋から退室しました。";
     default:
       return "";
   }
@@ -52,12 +52,12 @@ export function roomStatusLabel(room: RoomView): string {
     return "4人そろいました";
   }
   const draft = room.draft;
-  if (!draft) return "進行の状態がありません。ルームを作り直してください。";
+  if (!draft) return "進行の状態がありません。部屋を作り直してください。";
   if (draft.step === "register") {
     return `${draft.round}巡目 · 登録 ${draft.registeredPackCount} / 4`;
   }
   if (draft.step === "pick") return `${draft.round}巡目 · ピック中`;
-  return "ピックが終わりました";
+  return "3巡が終わりました";
 }
 
 export function roomStatusIsFailure(room: RoomView): boolean {
@@ -67,18 +67,27 @@ export function roomStatusIsFailure(room: RoomView): boolean {
 export function leavePromptCopy(phase: RoomView["phase"] | undefined): {
   title: string;
   body: string;
+  action: string;
   confirm: string;
 } {
   if (phase === "started") {
     return {
       title: "この画面を離れますか？",
-      body: "進行は続きます。同じリンクから戻れます。",
+      body: "ドラフトは続きます。同じリンクを開けば、あなたの番に戻れます。",
+      action: "この画面を離れる",
       confirm: "離れる",
     };
   }
   return {
-    title: "退室しますか？",
-    body: "参加者から外れます。",
-    confirm: "退室する",
+    title: "この部屋から出ますか？",
+    body: "あなたは参加者から外れ、ほかの人の画面からも消えます。",
+    action: "この部屋を出る",
+    confirm: "出る",
   };
+}
+
+export function joinHint(presence: RoomPresence): string {
+  if (presence === "kicked") return "もう一度参加するなら、表示名を入れてください。";
+  if (presence === "left") return "戻るなら、表示名を入れて参加してください。";
+  return "この部屋に参加するには、あなたの表示名を入れてください。";
 }

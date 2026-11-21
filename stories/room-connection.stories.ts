@@ -37,11 +37,11 @@ const full = joined(lobby(4, IDS.host));
 const reconnecting = afterClose(playing, 1006);
 const disconnected: typeof playing = {
   ...reconnecting,
-  actionError: "接続が切れています。",
+  actionError: "部屋との接続が切れています。自動でつなぎ直します。",
 };
 const sendFailed: typeof playing = {
   ...playing,
-  actionError: "接続が切れています。",
+  actionError: "部屋との接続が切れています。自動でつなぎ直します。",
 };
 
 const nobody = { participantId: IDS.host, board: null };
@@ -92,46 +92,46 @@ export const LeaveDraft = {
   ...roomStory(playing, table, false, true),
 };
 export const InvalidCard = {
-  name: "invalid_card（登録できないカードです。）",
+  name: "invalid_card（このカードは登録できません。）",
   ...roomStory(afterServer(playing, "invalid_card", IDS.host), table),
 };
 export const NeedCountConfirm = {
-  name: "need_count_confirm（枚数を確認してから登録してください。）",
+  name: "need_count_confirm（枚数が違うときは、確認にチェックを入れてから登録してください。）",
   ...roomStory(afterServer(full, "need_count_confirm", IDS.host), lobby(4, IDS.host)),
 };
 export const NeedSelection = {
-  name: "need_selection（カードを選んでから確定してください。）",
+  name: "need_selection（カードを1枚選んでから、確定してください。）",
   ...roomStory(afterServer(playing, "need_selection", IDS.host), table),
 };
 export const TooManyPacks = {
-  name: "too_many_packs（この巡のパックは4つまでです。）",
+  name: "too_many_packs（この巡に登録できるパックは4つまでです。）",
   ...roomStory(afterServer(playing, "too_many_packs", IDS.host), table),
 };
 export const NotHost = {
-  name: "not_host（ホストだけが操作できます。）",
+  name: "not_host（この操作は主催者だけができます。）",
   ...roomStory(afterServer(full, "not_host", IDS.host), lobby(4, IDS.host)),
 };
 export const NotInRoom = {
-  name: "not_in_room（このルームの参加者ではありません。）",
+  name: "not_in_room（あなたはこの部屋の参加者ではありません。）",
   ...roomStory(afterServer(full, "not_in_room", IDS.host), lobby(4, IDS.host)),
 };
 export const CannotKickHost = {
-  name: "cannot_kick_host（ホストは追い出せません。）",
+  name: "cannot_kick_host（主催者は追い出せません。）",
   ...roomStory(afterServer(full, "cannot_kick_host", IDS.host), lobby(4, IDS.host)),
 };
 export const NotEnoughPlayers = {
-  name: "not_enough_players（4人そろうまで開始できません。）",
+  name: "not_enough_players（4人そろうまで、あなたは始められません。）",
   ...roomStory(
     afterServer(joined(lobby(2, IDS.host)), "not_enough_players", IDS.host),
     lobby(2, IDS.host),
   ),
 };
 export const AlreadyStarted = {
-  name: "already_started（すでに開始しています。）",
+  name: "already_started（この部屋のドラフトは、すでに始まっています。）",
   ...roomStory(afterServer(playing, "already_started", IDS.host), table),
 };
 export const WrongStep = {
-  name: "wrong_step（いまはこの操作ができません。）",
+  name: "wrong_step（いまの進行では、この操作はできません。）",
   ...roomStory(afterServer(playing, "wrong_step", IDS.host), table),
 };
 export const InvalidParticipant = {
@@ -139,14 +139,14 @@ export const InvalidParticipant = {
   ...roomStory(afterServer(playing, "invalid_participant", IDS.host), table),
 };
 export const InvalidName = {
-  name: "invalid_name（表示名は1〜40文字にしてください。）",
+  name: "invalid_name（表示名は1文字から40文字にしてください。）",
   ...roomStory(afterServer(fresh, "invalid_name", IDS.mina), guest),
 };
 export const InvalidMessage = {
-  name: "invalid_message（操作できませんでした。）",
+  name: "invalid_message（その操作はできませんでした。）",
   ...roomStory(afterServer(playing, "invalid_message", IDS.host), table),
 };
 export const RoomExists = {
-  name: "room_exists（操作できませんでした。）",
+  name: "room_exists（その操作はできませんでした。）",
   ...roomStory(afterServer(playing, "room_exists", IDS.host), table),
 };

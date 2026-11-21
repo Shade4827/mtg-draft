@@ -14,12 +14,14 @@ const emit = defineEmits<{ home: [] }>();
       <p class="error-banner" role="alert">
         <AppIcon name="alert" />
         <span>{{
-          statusCode === 404 ? "このページはありません。" : "表示できませんでした。"
+          statusCode === 404
+            ? "このページはありません。トップから部屋を作れます。"
+            : "表示できませんでした。時間をおいて再度試してください。"
         }}</span>
       </p>
       <button type="button" class="btn btn-primary" @click="emit('home')">
         <AppIcon name="enter" />
-        <span>トップへ</span>
+        <span>トップへ戻る</span>
       </button>
     </section>
   </AppShell>

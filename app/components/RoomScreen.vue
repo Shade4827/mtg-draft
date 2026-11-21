@@ -2,6 +2,7 @@
 import { computed, ref } from "vue";
 import { hostCanKick, hostCanStart, PLAYER_COUNT } from "#shared/draft-room";
 import {
+  joinHint,
   leavePromptCopy,
   presenceIsFailure,
   presenceNotice,
@@ -72,16 +73,20 @@ function confirmLeave(): void {
       >
         <section class="panel stack">
           <label class="field">
-            <span>参加リンク</span>
+            <span>この部屋のリンク</span>
             <input id="room-url" :value="shareUrl" readonly />
           </label>
           <button type="button" class="btn btn-ghost" @click="emit('copy')">
             <AppIcon :name="copied ? 'check' : 'copy'" />
-            <span>{{ copied ? "コピーしました" : "リンクをコピー" }}</span>
+            <span>{{ copied ? "リンクをコピーしました" : "このリンクをコピー" }}</span>
           </button>
+          <p v-if="isHost && room?.phase === 'lobby'" class="muted">
+            このリンクを友達に送ると、この部屋に参加できます。
+          </p>
           <form v-if="showJoin" class="stack" @submit.prevent="emit('submitName')">
+            <p class="muted">{{ joinHint(presence) }}</p>
             <label class="field">
-              <span>表示名</span>
+              <span>あなたの表示名</span>
               <input
                 id="display-name"
                 :value="nameInput"
@@ -92,7 +97,7 @@ function confirmLeave(): void {
             </label>
             <button class="btn btn-primary" type="submit">
               <AppIcon name="enter" />
-              <span>参加する</span>
+              <span>この部屋に参加する</span>
             </button>
           </form>
         </section>
@@ -105,13 +110,13 @@ function confirmLeave(): void {
           <ul class="person-list">
             <li v-for="person in room.participants" :key="person.participantId" class="person">
               <span class="name">{{ person.displayName }}</span>
-              <span v-if="person.isHost" class="chip">ホスト</span>
+              <span v-if="person.isHost" class="chip">主催者</span>
               <span v-if="person.participantId === participantId" class="chip chip-ink"
                 >あなた</span
               >
               <span v-if="person.registered" class="chip">登録済み</span>
               <span v-if="person.picking" class="chip">ピック中</span>
-              <span v-if="person.waiting" class="chip">受け取り待ち</span>
+              <span v-if="person.waiting" class="chip">パック待ち</span>
               <button
                 v-if="canKick(person.participantId)"
                 type="button"
@@ -127,7 +132,13 @@ function confirmLeave(): void {
             v-if="isHost && room.phase === 'lobby' && room.participants.length < PLAYER_COUNT"
             class="muted"
           >
-            4人そろうと開始できます。
+            あなたが主催者です。4人そろったら、下の方法を選んで始められます。
+          </p>
+          <p
+            v-else-if="!isHost && room.phase === 'lobby' && room.participants.length < PLAYER_COUNT"
+            class="muted"
+          >
+            4人そろうまで、主催者は始められません。
           </p>
           <p
             v-else-if="
@@ -135,7 +146,7 @@ function confirmLeave(): void {
             "
             class="muted"
           >
-            ホストが開始方法を選びます。
+            4人そろいました。主催者が登録方法を選ぶと始まります。
           </p>
           <div v-if="isHost && room.phase === 'lobby'" class="actions">
             <button
@@ -145,7 +156,7 @@ function confirmLeave(): void {
               @click="emit('start', 'self')"
             >
               <AppIcon name="users" />
-              <span>各自で登録して始める</span>
+              <span>各自が自分のパックを登録して始める</span>
             </button>
             <button
               type="button"
@@ -154,12 +165,15 @@ function confirmLeave(): void {
               @click="emit('start', 'host')"
             >
               <AppIcon name="star" />
-              <span>ホストが登録して始める</span>
+              <span>主催者が4人分を登録して始める</span>
             </button>
           </div>
+          <p v-if="isHost && room.phase === 'lobby' && canStart" class="muted">
+            選んだ方法は、3巡とも同じです。
+          </p>
           <button type="button" class="btn btn-danger" @click="askingLeave = true">
             <AppIcon name="leave" />
-            <span>退室</span>
+            <span>{{ prompt.action }}</span>
           </button>
         </section>
 
@@ -220,6 +234,19 @@ function confirmLeave(): void {
 
 .leave-card {
   width: min(420px, 100%);
+}
+
+.actions .btn {
+  width: 100%;
+  white-space: normal;
+  text-align: center;
+  justify-content: center;
+  text-wrap: balance;
+}
+
+.actions .btn span {
+  min-width: 0;
+  text-wrap: balance;
 }
 
 @media (min-width: 960px) {
