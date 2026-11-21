@@ -39,7 +39,9 @@ const form = computed(() => ({
   editor: props.editor,
   editingPackId: props.editingPackId,
 }));
-const heading = computed(() => roundLabel(props.draft));
+const heading = computed(() =>
+  props.draft.step === "complete" ? "終了" : roundLabel(props.draft),
+);
 const confirm = computed(() => needsConfirm(form.value));
 const warning = computed(() => composerWarning(form.value));
 const language = ref<DeckListLanguage>(props.poolLanguage);
@@ -133,9 +135,7 @@ function saveFile(filename: string, contents: string, mime: string): void {
     </div>
 
     <div v-if="draft.step === 'register'" class="stack">
-      <p v-if="draft.confirmedCount != null" class="chip">
-        この巡は {{ draft.confirmedCount }} 枚で揃えています。
-      </p>
+      <p v-if="draft.confirmedCount != null" class="chip">この巡は {{ draft.confirmedCount }} 枚</p>
       <ul v-if="you.packs.length > 0" class="plain-list">
         <li v-for="(pack, index) in you.packs" :key="pack.packId" class="pack">
           <div class="section-head">
@@ -158,12 +158,9 @@ function saveFile(filename: string, contents: string, mime: string): void {
         </li>
       </ul>
       <p v-if="draft.mode === 'host' && !isHost" class="muted">
-        主催者が {{ draft.registeredPackCount }} / 4
-        パックを登録しています。4つそろうとピックが始まります。
+        登録 {{ draft.registeredPackCount }} / 4
       </p>
-      <p v-else-if="!you.canRegister" class="muted">
-        あなたのパックは登録済みです。ほかの参加者の登録を待っています。
-      </p>
+      <p v-else-if="!you.canRegister" class="muted">登録済み</p>
       <form v-else class="editor" @submit.prevent="emit('save')">
         <div class="editor-main stack">
           <label class="field">
@@ -182,11 +179,9 @@ function saveFile(filename: string, contents: string, mime: string): void {
             <AppIcon name="alert" />
             <span>{{ searchError }}</span>
           </p>
-          <p v-else-if="query.trim().length === 1" class="muted">
-            カード名は2文字以上で検索できます。
-          </p>
+          <p v-else-if="query.trim().length === 1" class="muted">2文字から</p>
           <p v-else-if="query.trim().length >= 2 && results.length === 0" class="muted">
-            その名前のカードは見つかりません。
+            見つかりません
           </p>
           <ul v-if="results.length > 0" class="plain-list">
             <li v-for="result in results" :key="result.oracleId" class="hit">
@@ -214,7 +209,6 @@ function saveFile(filename: string, contents: string, mime: string): void {
               @input="emit('update:deckListText', areaValue($event))"
             ></textarea>
           </label>
-          <p class="muted">リストを貼るとまとめて入れられます。セットと番号は無視します。</p>
           <button
             type="button"
             class="btn btn-ghost"
@@ -250,7 +244,7 @@ function saveFile(filename: string, contents: string, mime: string): void {
               <span>{{ deckList.violation }}</span>
             </p>
             <p v-if="deckList.matchedCount > 0 && !deckList.violation" class="muted">
-              編集中のカードを、この {{ deckList.matchedCount }} 枚に置き換えます。
+              この {{ deckList.matchedCount }} 枚に置き換え
             </p>
             <button
               type="button"
@@ -265,7 +259,7 @@ function saveFile(filename: string, contents: string, mime: string): void {
         </div>
 
         <div class="editor-side stack">
-          <p class="muted">いま {{ editor.length }} 枚です。同じカードも1枚ずつ入れてください。</p>
+          <p class="muted">{{ editor.length }} 枚</p>
           <ul class="plain-list">
             <li v-for="item in editor" :key="item.cardId" class="hit">
               <span class="hit-name">{{ cardLabel(item) }}</span>
@@ -288,7 +282,7 @@ function saveFile(filename: string, contents: string, mime: string): void {
             <span>{{ editor.length }} 枚で登録する</span>
           </label>
           <p v-if="draft.mode === 'self' && you.packs.length > 0 && !editingPackId" class="muted">
-            もう一度登録すると、いまのパックの中身を置き換えます。
+            再登録で置き換え
           </p>
           <p v-if="warning" class="warning-banner">{{ warning }}</p>
         </div>
@@ -304,16 +298,9 @@ function saveFile(filename: string, contents: string, mime: string): void {
     </div>
 
     <div v-else-if="draft.step === 'pick'" class="stack">
-      <p class="muted">
-        1枚選んで確定すると、そのカードがあなたのピックになり、残りは次の人に回ります。
-      </p>
-      <p class="chip">まだ届いていないパック {{ you.queueCount }}</p>
-      <p v-if="you.hand.length === 0 && you.queueCount === 0" class="muted">
-        手元にパックはありません。確定すると、次のパックが届くまで待ちます。
-      </p>
-      <p v-else-if="you.hand.length === 0" class="muted">
-        前の人のピックを待っています。パックが届いたら、ここに出ます。
-      </p>
+      <p class="chip">未着のパック {{ you.queueCount }}</p>
+      <p v-if="you.hand.length === 0 && you.queueCount === 0" class="muted">パックはありません</p>
+      <p v-else-if="you.hand.length === 0" class="muted">前の人を待っています</p>
       <ul v-else class="hand">
         <li v-for="item in you.hand" :key="item.cardId">
           <button
@@ -335,15 +322,9 @@ function saveFile(filename: string, contents: string, mime: string): void {
         @click="emit('command', { type: 'confirm_pick' })"
       >
         <AppIcon name="check" />
-        <span>このピックを確定</span>
+        <span>確定</span>
       </button>
     </div>
-
-    <p v-else class="muted">
-      3巡が終わりました。<template v-if="you.pool.length > 0"
-        >下は、あなたが選んだカードです。</template
-      >
-    </p>
 
     <div v-if="you.pool.length > 0" class="stack">
       <h3>あなたのピック</h3>
@@ -372,9 +353,7 @@ function saveFile(filename: string, contents: string, mime: string): void {
             </label>
           </div>
         </fieldset>
-        <p class="muted">
-          選んだ言語でファイルを保存します。日本語名がないカードは英語名になります。セットと番号は入りません。
-        </p>
+        <p class="muted">日本語名がなければ英語名</p>
         <div class="row-actions">
           <button type="button" class="btn btn-ghost" @click="saveText">
             <AppIcon name="file" />
@@ -389,7 +368,7 @@ function saveFile(filename: string, contents: string, mime: string): void {
           <AppIcon name="alert" />
           <span>{{ poolArtError }}</span>
         </p>
-        <p class="muted">HTMLを開くと、カード画像を Scryfall から読み込みます。</p>
+        <p class="muted">画像は Scryfall</p>
       </div>
     </div>
   </section>

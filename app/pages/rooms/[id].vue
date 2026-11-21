@@ -158,7 +158,7 @@ function send(command: {
   mode?: "self" | "host";
 }): void {
   if (!socket || socket.readyState !== WebSocket.OPEN) {
-    actionError.value = "部屋との接続が切れています。自動でつなぎ直します。";
+    actionError.value = "接続が切れています。";
     return;
   }
   socket.send(JSON.stringify(command));

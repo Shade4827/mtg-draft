@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { fanContentNotice, fanContentPolicyUrl, scryfallUrl, site } from "#shared/site";
+import { fanContentNotice, fanContentPolicyUrl, scryfallUrl } from "#shared/site";
 import { thirdPartyEntries } from "#shared/third-party-licenses";
 import AppShell from "./AppShell.vue";
 
@@ -12,9 +12,6 @@ defineProps<{
   <AppShell :meta-error="metaError">
     <article class="licenses">
       <h1>ライセンス</h1>
-      <p class="muted">
-        {{ site.name }} が画面で使っているカードデータ、フォント、アイコンの権利表記です。
-      </p>
 
       <section class="panel stack">
         <h2>カードデータとファンコンテンツ</h2>

@@ -21,16 +21,16 @@ function textValue(event: Event): string {
     <div class="home">
       <section class="intro">
         <h1>{{ site.name }}</h1>
-        <p class="lede">友達と手元のパックを開け、ブースタードラフトのピックを揃えるアプリです。</p>
+        <p class="lede">紙のパックを、手渡しせずに回す。</p>
         <ul class="points">
-          <li>開けたパックを登録すると、選んだカードと残りのパックが全員の画面で揃います。</li>
-          <li>カードを手渡ししなくても、確定すると次の人の番になります。</li>
-          <li>3巡が終わると、自分のピックをテキストか HTML で保存できます。</li>
+          <li>開けたパックを登録して、全員の画面でピック</li>
+          <li>確定すると、残りは次の人へ</li>
+          <li>終了後のプールをテキストと HTML で保存</li>
         </ul>
       </section>
       <form class="panel form" @submit.prevent="emit('create')">
         <label class="field">
-          <span>あなたの表示名</span>
+          <span>表示名</span>
           <input
             id="display-name"
             :value="displayName"
@@ -39,9 +39,6 @@ function textValue(event: Event): string {
             @input="emit('update:displayName', textValue($event))"
           />
         </label>
-        <p class="muted">
-          主催者であるあなたが部屋を作り、表示されたリンクを友達に送ると参加できます。
-        </p>
         <p v-if="createError" class="error-banner" role="alert">
           <AppIcon name="alert" />
           <span>{{ createError }}</span>

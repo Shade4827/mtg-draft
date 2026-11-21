@@ -2,7 +2,6 @@
 import { computed, ref } from "vue";
 import { hostCanKick, hostCanStart, PLAYER_COUNT } from "#shared/draft-room";
 import {
-  joinHint,
   leavePromptCopy,
   presenceIsFailure,
   presenceNotice,
@@ -78,15 +77,11 @@ function confirmLeave(): void {
           </label>
           <button type="button" class="btn btn-ghost" @click="emit('copy')">
             <AppIcon :name="copied ? 'check' : 'copy'" />
-            <span>{{ copied ? "リンクをコピーしました" : "このリンクをコピー" }}</span>
+            <span>{{ copied ? "コピーしました" : "コピー" }}</span>
           </button>
-          <p v-if="isHost && room?.phase === 'lobby'" class="muted">
-            このリンクを友達に送ると、この部屋に参加できます。
-          </p>
           <form v-if="showJoin" class="stack" @submit.prevent="emit('submitName')">
-            <p class="muted">{{ joinHint(presence) }}</p>
             <label class="field">
-              <span>あなたの表示名</span>
+              <span>表示名</span>
               <input
                 id="display-name"
                 :value="nameInput"
@@ -129,24 +124,10 @@ function confirmLeave(): void {
             </li>
           </ul>
           <p
-            v-if="isHost && room.phase === 'lobby' && room.participants.length < PLAYER_COUNT"
+            v-if="!isHost && room.phase === 'lobby' && room.participants.length === PLAYER_COUNT"
             class="muted"
           >
-            あなたが主催者です。4人そろったら、下の方法を選んで始められます。
-          </p>
-          <p
-            v-else-if="!isHost && room.phase === 'lobby' && room.participants.length < PLAYER_COUNT"
-            class="muted"
-          >
-            4人そろうまで、主催者は始められません。
-          </p>
-          <p
-            v-else-if="
-              !isHost && room.phase === 'lobby' && room.participants.length === PLAYER_COUNT
-            "
-            class="muted"
-          >
-            4人そろいました。主催者が登録方法を選ぶと始まります。
+            主催者の開始待ち
           </p>
           <div v-if="isHost && room.phase === 'lobby'" class="actions">
             <button
@@ -168,9 +149,6 @@ function confirmLeave(): void {
               <span>主催者が4人分を登録して始める</span>
             </button>
           </div>
-          <p v-if="isHost && room.phase === 'lobby' && canStart" class="muted">
-            選んだ方法は、3巡とも同じです。
-          </p>
           <button type="button" class="btn btn-danger" @click="askingLeave = true">
             <AppIcon name="leave" />
             <span>{{ prompt.action }}</span>

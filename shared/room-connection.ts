@@ -35,37 +35,37 @@ export function roomErrorMessage(code: RoomErrorCode): string {
   switch (code) {
     case "invalid_name":
     case "need_name":
-      return "表示名は1文字から40文字にしてください。";
+      return "表示名は1〜40文字です。";
     case "invalid_participant":
-      return "参加者を確認できません。ページを読み込み直してください。";
+      return "参加者を確認できません。";
     case "room_gone":
-      return "この部屋はもうありません。新しく作り直してください。";
+      return "この部屋はもうありません。";
     case "room_full":
-      return "この部屋は満員です。参加できるのは4人までです。";
+      return "満員です。";
     case "room_started":
-      return "ドラフトは始まっています。途中からは参加できません。";
+      return "開始済みのため参加できません。";
     case "not_host":
-      return "この操作は主催者だけができます。";
+      return "主催者だけができます。";
     case "not_in_room":
-      return "あなたはこの部屋の参加者ではありません。";
+      return "この部屋の参加者ではありません。";
     case "cannot_kick_host":
       return "主催者は追い出せません。";
     case "not_enough_players":
-      return "4人そろうまで、あなたは始められません。";
+      return "4人そろうまで始められません。";
     case "already_started":
-      return "この部屋のドラフトは、すでに始まっています。";
+      return "すでに始まっています。";
     case "wrong_step":
-      return "いまの進行では、この操作はできません。";
+      return "いまはこの操作ができません。";
     case "need_count_confirm":
-      return "枚数が違うときは、確認にチェックを入れてから登録してください。";
+      return "枚数を確認してください。";
     case "need_selection":
-      return "カードを1枚選んでから、確定してください。";
+      return "カードを選んでください。";
     case "invalid_card":
-      return "このカードは登録できません。";
+      return "登録できないカードです。";
     case "too_many_packs":
-      return "この巡に登録できるパックは4つまでです。";
+      return "パックは4つまでです。";
     default:
-      return "その操作はできませんでした。";
+      return "操作できませんでした。";
   }
 }
 

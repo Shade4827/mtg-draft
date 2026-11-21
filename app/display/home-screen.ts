@@ -19,7 +19,7 @@ export function createErrorText(error: unknown): string {
       ? error.statusMessage
       : "";
   if (code === "invalid_name") return roomErrorMessage("invalid_name");
-  if (code === "rooms_unavailable") return "部屋を作れません。時間をおいて再度試してください。";
+  if (code === "rooms_unavailable") return "部屋を作れません。";
   return "部屋を作れませんでした。";
 }
 
