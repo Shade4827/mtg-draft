@@ -68,9 +68,9 @@ function confirmLeave(): void {
       <div
         v-if="presence !== 'invalid'"
         class="room-grid"
-        :class="{ 'has-board': room?.phase === 'started', 'is-lobby': room?.phase === 'lobby' }"
+        :class="{ 'has-board': room?.phase === 'started' }"
       >
-        <section class="panel stack">
+        <section v-if="room?.phase !== 'started'" class="panel stack">
           <label class="field">
             <span>この部屋のリンク</span>
             <input id="room-url" :value="shareUrl" readonly />
@@ -197,6 +197,11 @@ function confirmLeave(): void {
   gap: 0.9rem;
 }
 
+.room-grid:not(.has-board) {
+  width: min(34rem, 100%);
+  margin-inline: auto;
+}
+
 .section-head {
   display: flex;
   flex-wrap: wrap;
@@ -228,28 +233,15 @@ function confirmLeave(): void {
 }
 
 @media (min-width: 960px) {
-  .room-grid.is-lobby {
-    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-    align-items: start;
-  }
-
   .room-grid.has-board {
-    grid-template-columns: 300px minmax(0, 1fr);
+    grid-template-columns: 280px minmax(0, 1fr);
     align-items: start;
-  }
-
-  .room-grid.has-board > :first-child {
-    grid-column: 1;
-  }
-
-  .room-grid.has-board > :nth-child(2) {
-    grid-column: 1;
   }
 
   .board-panel {
     order: 0;
     grid-column: 2;
-    grid-row: 1 / span 2;
+    grid-row: 1;
   }
 }
 </style>

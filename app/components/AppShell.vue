@@ -2,7 +2,6 @@
 import { ref, watch } from "vue";
 import type { CardMetaResponse } from "#shared/cards";
 import { fanContentNotice, fanContentPolicyUrl, scryfallUrl, site } from "#shared/site";
-import { formatUpdated } from "../display/home-screen";
 import AppIcon from "./AppIcon.vue";
 import HelpDialog from "./HelpDialog.vue";
 
@@ -53,13 +52,6 @@ watch(
         <span>カードデータを読み込めません。</span>
       </p>
       <p v-else-if="meta && meta.cardCount === 0">カードデータはまだありません。</p>
-      <p v-else-if="meta">
-        カードデータ更新日
-        <time v-if="meta.updatedAt" :datetime="meta.updatedAt">{{
-          formatUpdated(meta.updatedAt)
-        }}</time>
-        <span v-else>不明</span>
-      </p>
     </footer>
     <HelpDialog :open="help" @close="help = false" />
   </div>

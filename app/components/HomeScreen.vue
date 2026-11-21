@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { site } from "#shared/site";
-import type { HomeScreenProps } from "../display/home-screen";
+import { formatUpdated, type HomeScreenProps } from "../display/home-screen";
 import AppIcon from "./AppIcon.vue";
 import AppShell from "./AppShell.vue";
 
@@ -21,7 +21,7 @@ function textValue(event: Event): string {
     <div class="home">
       <section class="intro">
         <h1>{{ site.name }}</h1>
-        <p class="lede">紙のパックを、手渡しせずに回す。</p>
+        <p class="lede">マジック：ザ・ギャザリングの紙パックを、手渡しせずに回す。</p>
         <ul class="points">
           <li>開けたパックを登録して、全員の画面でピック</li>
           <li>確定すると、残りは次の人へ</li>
@@ -45,8 +45,15 @@ function textValue(event: Event): string {
         </p>
         <button class="btn btn-primary btn-block" type="submit" :disabled="creating">
           <AppIcon name="plus" />
-          <span>{{ creating ? "部屋を作っています…" : "ドラフトの部屋を作る" }}</span>
+          <span>{{ creating ? "部屋を作っています…" : "部屋を作る" }}</span>
         </button>
+        <p v-if="meta && meta.cardCount > 0" class="meta-note">
+          カードデータ更新日
+          <time v-if="meta.updatedAt" :datetime="meta.updatedAt">{{
+            formatUpdated(meta.updatedAt)
+          }}</time>
+          <span v-else>不明</span>
+        </p>
       </form>
     </div>
   </AppShell>
@@ -82,6 +89,11 @@ function textValue(event: Event): string {
   display: flex;
   flex-direction: column;
   gap: 0.9rem;
+}
+
+.meta-note {
+  color: var(--faint);
+  font-size: 0.75rem;
 }
 
 @media (min-width: 860px) {
