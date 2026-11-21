@@ -175,7 +175,10 @@ function saveFile(filename: string, contents: string, mime: string): void {
             />
           </label>
           <p v-if="searching" class="muted">検索しています…</p>
-          <p v-else-if="searchError" class="error" role="alert">{{ searchError }}</p>
+          <p v-else-if="searchError" class="error-banner" role="alert">
+            <AppIcon name="alert" />
+            <span>{{ searchError }}</span>
+          </p>
           <p v-else-if="query.trim().length === 1" class="muted">2文字以上で検索します。</p>
           <p v-else-if="query.trim().length >= 2 && results.length === 0" class="muted">
             該当するカードがありません。
@@ -216,7 +219,10 @@ function saveFile(filename: string, contents: string, mime: string): void {
             <AppIcon name="search" />
             <span>{{ deckListBusy ? "読み取っています…" : "読み取る" }}</span>
           </button>
-          <p v-if="deckListError" class="error-banner" role="alert">{{ deckListError }}</p>
+          <p v-if="deckListError" class="error-banner" role="alert">
+            <AppIcon name="alert" />
+            <span>{{ deckListError }}</span>
+          </p>
           <div v-if="deckList" class="stack">
             <p v-if="deckList.lines.length > 0" class="muted">
               一致 {{ deckList.matchedCount }} 枚<template v-if="deckList.failureCount > 0"
@@ -226,12 +232,17 @@ function saveFile(filename: string, contents: string, mime: string): void {
             <ul v-if="deckList.lines.length > 0" class="plain-list names">
               <li v-for="line in deckList.lines" :key="line.key">
                 <span class="faint">{{ line.lineNumber }}行目</span>
-                <span :class="{ error: line.status === 'failed' }">{{ line.summary }}</span>
+                <span v-if="line.status === 'failed'" class="error-line">
+                  <AppIcon name="alert" />
+                  <span>{{ line.summary }}</span>
+                </span>
+                <span v-else>{{ line.summary }}</span>
               </li>
             </ul>
             <p v-if="deckList.warning" class="warning-banner">{{ deckList.warning }}</p>
             <p v-if="deckList.violation" class="error-banner" role="alert">
-              {{ deckList.violation }}
+              <AppIcon name="alert" />
+              <span>{{ deckList.violation }}</span>
             </p>
             <p v-if="deckList.matchedCount > 0 && !deckList.violation" class="muted">
               編集中のカードを、この {{ deckList.matchedCount }} 枚に置き換えます。
@@ -325,10 +336,13 @@ function saveFile(filename: string, contents: string, mime: string): void {
       <h3>あなたのピック</h3>
       <ul class="pool" :class="{ cards: poolGroups.some((group) => group.front) }">
         <li v-for="group in poolGroups" :key="group.key" class="pool-card">
-          <p class="chip">{{ group.count }}</p>
-          <img v-if="group.front" :src="group.front" :alt="group.label" />
-          <img v-if="group.back" :src="group.back" :alt="`${group.label}（裏面）`" />
-          <p>{{ group.label }}</p>
+          <div v-if="group.front" class="pool-frame">
+            <img :src="group.front" :alt="group.label" />
+            <img v-if="group.back" :src="group.back" :alt="`${group.label}（裏面）`" />
+            <span class="count-badge">{{ group.count }}</span>
+          </div>
+          <p v-else class="chip">{{ group.count }}</p>
+          <p class="pool-name">{{ group.label }}</p>
         </li>
       </ul>
       <div v-if="draft.step === 'complete'" class="export stack">
@@ -356,7 +370,10 @@ function saveFile(filename: string, contents: string, mime: string): void {
             <span>{{ poolArtBusy ? "画像を読み込んでいます…" : "HTMLで保存" }}</span>
           </button>
         </div>
-        <p v-if="poolArtError" class="error-banner" role="alert">{{ poolArtError }}</p>
+        <p v-if="poolArtError" class="error-banner" role="alert">
+          <AppIcon name="alert" />
+          <span>{{ poolArtError }}</span>
+        </p>
         <p class="muted">HTMLを開くと、画像を Scryfall から読み込みます。</p>
       </div>
     </div>
@@ -408,14 +425,13 @@ function saveFile(filename: string, contents: string, mime: string): void {
   gap: 0.3rem;
 }
 
-.thumbs img,
-.pool-card img {
+.thumbs img {
   display: block;
-  width: 46px;
-  height: 64px;
+  width: 63px;
+  height: 88px;
   object-fit: cover;
   border-radius: 4px;
-  background: #efeae2;
+  background: var(--surface-2);
 }
 
 .editor {
@@ -435,14 +451,14 @@ function saveFile(filename: string, contents: string, mime: string): void {
   width: 100%;
   justify-content: space-between;
   border-color: var(--line);
-  background: #fff;
+  background: var(--surface-2);
   color: var(--ink);
   text-align: left;
 }
 
 .choice.selected {
   border-color: var(--accent);
-  background: #d7eee3;
+  background: var(--accent-soft);
   box-shadow: inset 0 0 0 1px var(--accent);
 }
 
@@ -459,24 +475,52 @@ function saveFile(filename: string, contents: string, mime: string): void {
 }
 
 .pool.cards {
-  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 0.65rem;
 }
 
 .pool-card {
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
+  gap: 0.4rem;
   align-items: flex-start;
-  padding: 0.7rem;
+  padding: 0.45rem;
   border: 1px solid var(--line);
-  border-radius: 12px;
-  background: #fff;
+  border-radius: 10px;
+  background: var(--surface-2);
 }
 
-.pool.cards .pool-card img {
+.pool-frame {
+  position: relative;
+  width: 100%;
+}
+
+.pool-frame img,
+.pool-card img {
+  display: block;
   width: 100%;
   height: auto;
-  border-radius: 8px;
+  border-radius: 6px;
+  background: #0a0a0c;
+}
+
+.count-badge {
+  position: absolute;
+  top: 0.35rem;
+  left: 0.35rem;
+  min-width: 1.35rem;
+  padding: 0.05rem 0.35rem;
+  border-radius: 999px;
+  background: rgba(8, 8, 10, 0.86);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.pool-name {
+  font-size: 0.82rem;
+  line-height: 1.35;
 }
 
 .language {

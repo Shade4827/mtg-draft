@@ -1,22 +1,35 @@
+@import "@fontsource/ibm-plex-sans-jp/latin-400.css";
+@import "@fontsource/ibm-plex-sans-jp/japanese-400.css";
+@import "@fontsource/ibm-plex-sans-jp/latin-500.css";
+@import "@fontsource/ibm-plex-sans-jp/japanese-500.css";
+@import "@fontsource/zen-kaku-gothic-new/latin-700.css";
+@import "@fontsource/zen-kaku-gothic-new/japanese-700.css";
+@import "@fontsource/zen-kaku-gothic-new/latin-900.css";
+@import "@fontsource/zen-kaku-gothic-new/japanese-900.css";
+
 :root {
-  --bg: #f3f0e8;
-  --bg-accent: #e5f2eb;
-  --surface: #fffcf8;
-  --ink: #1c1915;
-  --muted: #5e574e;
-  --faint: #8a8175;
-  --line: #e3dacd;
-  --accent: #146445;
-  --accent-strong: #0e4c34;
-  --on-accent: #f4fbf7;
-  --danger: #b42318;
-  --danger-bg: #fdeceb;
-  --danger-line: #f3c3be;
-  --warn: #8a5a12;
-  --warn-bg: #fbf4e6;
-  --shadow: 0 1px 2px rgba(28, 25, 21, 0.05), 0 16px 40px rgba(28, 25, 21, 0.06);
-  --radius: 16px;
-  --font: "Segoe UI", "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", system-ui, sans-serif;
+  --bg: #0e0e10;
+  --bg-accent: #2a1518;
+  --surface: #18181b;
+  --surface-2: #222226;
+  --ink: #f4f4f5;
+  --muted: #c4c4cc;
+  --faint: #a1a1aa;
+  --line: #323238;
+  --accent: #c81e2c;
+  --accent-strong: #a01824;
+  --accent-text: #ff9aa2;
+  --accent-soft: #3a1519;
+  --on-accent: #fff7f7;
+  --danger: #ffb4ab;
+  --danger-bg: #3c1518;
+  --danger-line: #ff8a80;
+  --warn: #f6c56b;
+  --warn-bg: #3a2c12;
+  --shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+  --radius: 10px;
+  --font: "IBM Plex Sans JP", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  --font-display: "Zen Kaku Gothic New", "IBM Plex Sans JP", "Hiragino Sans", sans-serif;
 }
 
 *,
@@ -32,6 +45,7 @@ body,
   min-height: 100%;
   background: var(--bg);
   color: var(--ink);
+  color-scheme: dark;
 }
 
 body {
@@ -47,17 +61,28 @@ p {
   margin: 0;
 }
 
+h1,
+h2,
+h3,
+.brand {
+  font-family: var(--font-display);
+}
+
 h1 {
-  font-size: clamp(1.8rem, 3vw, 2.7rem);
+  font-size: clamp(1.7rem, 2.6vw, 2.35rem);
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+
+h2,
+h3 {
   font-weight: 700;
-  letter-spacing: -0.045em;
-  line-height: 1.15;
+  letter-spacing: -0.02em;
 }
 
 h2 {
-  font-size: 1.05rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-size: 1.02rem;
 }
 
 button,
@@ -76,18 +101,18 @@ button:disabled {
 }
 
 a {
-  color: var(--accent-strong);
+  color: var(--accent-text);
 }
 
 ::selection {
-  background: #cfe6da;
+  background: rgba(200, 30, 44, 0.45);
 }
 
 .shell {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
-  padding: 0.9rem 1rem 1.25rem;
+  padding: 0.7rem 0.9rem 1rem;
 }
 
 .shell-bar,
@@ -106,7 +131,9 @@ a {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  margin-bottom: 1.25rem;
+  margin-bottom: 0.9rem;
+  padding-bottom: 0.7rem;
+  border-bottom: 1px solid var(--line);
 }
 
 .brand {
@@ -128,13 +155,13 @@ a {
 }
 
 .brand-mark span {
-  border-radius: 3px;
+  border-radius: 2px;
   background: var(--accent);
 }
 
 .brand-mark span:nth-child(2),
 .brand-mark span:nth-child(3) {
-  background: #8fbfa6;
+  background: #3f3f46;
 }
 
 .btn {
@@ -176,7 +203,8 @@ a {
 }
 
 .btn-ghost:hover:not(:disabled) {
-  border-color: #cfc4b4;
+  border-color: #5c5c66;
+  background: var(--surface-2);
 }
 
 .btn-danger {
@@ -199,8 +227,8 @@ a {
 
 .btn:disabled {
   border-color: var(--line);
-  background: #efeae2;
-  color: var(--faint);
+  background: #2a2a30;
+  color: #8d8d98;
 }
 
 .btn:focus-visible,
@@ -228,11 +256,10 @@ textarea:focus-visible {
 }
 
 .panel {
-  padding: 1rem;
+  padding: 0.85rem 0.9rem;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--surface);
-  box-shadow: var(--shadow);
 }
 
 .field {
@@ -254,9 +281,9 @@ textarea {
   width: 100%;
   min-height: 2.75rem;
   padding: 0.65rem 0.8rem;
-  border: 1px solid #d5cbbd;
-  border-radius: 12px;
-  background: #fff;
+  border: 1px solid #3a3a42;
+  border-radius: 10px;
+  background: #101012;
 }
 
 textarea {
@@ -309,14 +336,28 @@ textarea {
   font-weight: 700;
 }
 
-.error-banner {
-  margin: 0;
-  padding: 0.75rem 0.9rem;
-  border: 1px solid var(--danger-line);
-  border-radius: 12px;
-  background: var(--danger-bg);
+.error-banner,
+.error-line {
+  display: flex;
+  gap: 0.45rem;
+  align-items: flex-start;
   color: var(--danger);
   font-weight: 700;
+}
+
+.error-banner .icon,
+.error-line .icon {
+  width: 1.05rem;
+  height: 1.05rem;
+  margin-top: 0.12rem;
+}
+
+.error-banner {
+  margin: 0;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--danger-line);
+  border-radius: 10px;
+  background: var(--danger-bg);
 }
 
 .warning {
@@ -326,8 +367,9 @@ textarea {
 
 .warning-banner {
   margin: 0;
-  padding: 0.7rem 0.85rem;
-  border-radius: 12px;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid #8a6a2a;
+  border-radius: 10px;
   background: var(--warn-bg);
   color: var(--warn);
   font-weight: 700;
@@ -345,14 +387,14 @@ textarea {
   padding: 0.1rem 0.55rem;
   border-radius: 999px;
   background: var(--bg-accent);
-  color: var(--accent-strong);
+  color: var(--accent-text);
   font-size: 0.78rem;
   font-weight: 700;
 }
 
 .chip-ink {
-  background: var(--ink);
-  color: var(--surface);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .person-list,
@@ -392,7 +434,7 @@ textarea {
   position: absolute;
   inset: 0;
   border: 0;
-  background: rgba(28, 25, 21, 0.46);
+  background: rgba(0, 0, 0, 0.72);
 }
 
 .modal-card {
@@ -401,8 +443,9 @@ textarea {
   max-height: min(92vh, 900px);
   overflow: auto;
   padding: 1rem 1rem 1.15rem;
-  border-radius: 18px;
-  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #141416;
   box-shadow: var(--shadow);
 }
 
@@ -414,8 +457,8 @@ textarea {
 }
 
 .site-footer {
-  margin-top: 2rem;
-  padding-top: 1rem;
+  margin-top: 1.4rem;
+  padding-top: 0.85rem;
   border-top: 1px solid var(--line);
   color: var(--faint);
   font-size: 0.75rem;
@@ -436,11 +479,11 @@ textarea {
 
 @media (min-width: 800px) {
   .shell {
-    padding: 1.15rem 1.75rem 1.5rem;
+    padding: 0.85rem 1.4rem 1.15rem;
   }
 
   .panel {
-    padding: 1.2rem 1.3rem;
+    padding: 0.95rem 1rem;
   }
 
   .actions-row {

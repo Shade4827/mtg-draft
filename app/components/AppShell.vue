@@ -49,7 +49,10 @@ watch(
         · カードデータと画像は <a :href="scryfallUrl">Scryfall</a> を使っています。
       </p>
       <p>{{ site.host }}</p>
-      <p v-if="metaError" class="error">カードデータに接続できません。</p>
+      <p v-if="metaError" class="error-banner" role="alert">
+        <AppIcon name="alert" />
+        <span>カードデータに接続できません。</span>
+      </p>
       <p v-else-if="meta && meta.cardCount === 0">カードデータはまだありません。</p>
       <p v-else-if="meta">
         カードデータ更新日

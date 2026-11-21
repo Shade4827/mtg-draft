@@ -19,6 +19,8 @@
     "postinstall": "nuxt prepare"
   },
   "dependencies": {
+    "@fontsource/ibm-plex-sans-jp": "^5.3.1",
+    "@fontsource/zen-kaku-gothic-new": "^5.3.1",
     "nuxt": "^4.6.4",
     "vue": "^3.5.44",
     "vue-router": "^5.4.0"

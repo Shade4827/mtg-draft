@@ -108,7 +108,7 @@ vp run storybook
 curl -s http://localhost:3000/api/health
 ```
 
-`{"ok":true,"service":"MTG Draft"}` が返ります。
+`{"ok":true,"service":"Passring"}` が返ります。
 
 ## ルームをローカルで試す
 

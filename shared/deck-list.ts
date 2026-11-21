@@ -400,15 +400,15 @@ export function formatPoolHtml(
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https://cards.scryfall.io https://img.scryfall.com; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>${escapeHtml(title)}</title>
 <style>
-  body { margin: 0; padding: 1.5rem; color: #1c1915; background: #f4f1ea; font-family: "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif; line-height: 1.5; }
-  h1 { margin: 0; font-size: 1.6rem; letter-spacing: -0.03em; }
-  .note { margin: 0.6rem 0 0; color: #5f584f; }
-  ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 1rem; margin: 1.25rem 0 0; padding: 0; list-style: none; }
-  li { margin: 0; padding: 0.8rem; background: #fffcf8; border: 1px solid #e4dcd0; border-radius: 14px; }
+  body { margin: 0; padding: 1.25rem; color: #f4f4f5; background: #0e0e10; font-family: "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif; line-height: 1.5; }
+  h1 { margin: 0; padding-bottom: 0.45rem; border-bottom: 2px solid #c81e2c; font-size: 1.45rem; letter-spacing: -0.03em; }
+  .note { margin: 0.7rem 0 0; color: #a1a1aa; }
+  ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 0.7rem; margin: 1rem 0 0; padding: 0; list-style: none; }
+  li { margin: 0; padding: 0.55rem; background: #18181b; border: 1px solid #2e2e33; border-radius: 10px; }
   p { margin: 0.25rem 0; }
-  img { display: block; width: 100%; height: auto; margin: 0.45rem 0; border-radius: 8px; }
-  a { color: #18563b; }
-  footer { margin-top: 2rem; color: #8a8176; font-size: 0.75rem; }
+  img { display: block; width: 100%; height: auto; margin: 0.35rem 0; border-radius: 6px; }
+  a { color: #ff9aa2; }
+  footer { margin-top: 1.6rem; color: #a1a1aa; font-size: 0.75rem; }
   footer p { margin: 0.35rem 0; }
   @media (max-width: 640px) {
     body { padding: 1rem; }

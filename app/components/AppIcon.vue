@@ -14,7 +14,8 @@ export type IconName =
   | "close"
   | "file"
   | "users"
-  | "star";
+  | "star"
+  | "alert";
 
 defineProps<{ name: IconName }>();
 </script>
@@ -82,8 +83,13 @@ defineProps<{ name: IconName }>();
       <circle cx="17" cy="9" r="2.2" />
       <path d="M16 15.2c1.6.2 3 .9 4 2.3" />
     </template>
-    <template v-else>
+    <template v-else-if="name === 'star'">
       <path d="m12 3.6 2.1 4.4 4.8.7-3.5 3.4.8 4.8L12 14.7 7.8 17l.8-4.8L5.1 8.7l4.8-.7z" />
+    </template>
+    <template v-else>
+      <path d="M12 4 3.2 20h17.6L12 4z" />
+      <path d="M12 10v4.2" />
+      <path d="M12 16.8h.01" />
     </template>
   </svg>
 </template>

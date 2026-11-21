@@ -55,9 +55,15 @@ function confirmLeave(): void {
 <template>
   <AppShell>
     <div class="room-page stack">
-      <p v-if="notice && failure" class="error-banner" role="alert">{{ notice }}</p>
+      <p v-if="notice && failure" class="error-banner" role="alert">
+        <AppIcon name="alert" />
+        <span>{{ notice }}</span>
+      </p>
       <p v-else-if="notice" class="status">{{ notice }}</p>
-      <p v-if="actionError" class="error-banner" role="alert">{{ actionError }}</p>
+      <p v-if="actionError" class="error-banner" role="alert">
+        <AppIcon name="alert" />
+        <span>{{ actionError }}</span>
+      </p>
 
       <div
         v-if="presence !== 'invalid'"

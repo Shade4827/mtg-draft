@@ -11,8 +11,11 @@ const emit = defineEmits<{ home: [] }>();
   <AppShell>
     <section class="panel stack error-page">
       <h1>{{ statusCode === 404 ? "ページが見つかりません" : "表示できません" }}</h1>
-      <p class="error" role="alert">
-        {{ statusCode === 404 ? "このページはありません。" : "表示できませんでした。" }}
+      <p class="error-banner" role="alert">
+        <AppIcon name="alert" />
+        <span>{{
+          statusCode === 404 ? "このページはありません。" : "表示できませんでした。"
+        }}</span>
       </p>
       <button type="button" class="btn btn-primary" @click="emit('home')">
         <AppIcon name="enter" />

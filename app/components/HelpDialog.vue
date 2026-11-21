@@ -35,10 +35,10 @@ const steps = [
       <ol class="flow">
         <li v-for="(step, index) in steps" :key="step.name">
           <svg class="glyph" viewBox="0 0 64 64" aria-hidden="true">
-            <rect x="1" y="1" width="62" height="62" rx="16" fill="#e5f2eb" />
+            <rect x="1" y="1" width="62" height="62" rx="16" fill="#2a1518" />
             <g
               fill="none"
-              stroke="#0e4c34"
+              stroke="#ff9aa2"
               stroke-width="2.2"
               stroke-linecap="round"
               stroke-linejoin="round"
@@ -101,18 +101,18 @@ const steps = [
       <section class="help-block">
         <h3>パスの向き</h3>
         <svg class="pass" viewBox="0 0 320 168" role="img" aria-label="4つの席と、左回りの矢印">
-          <rect width="320" height="168" rx="16" fill="#f3f0e8" />
-          <circle cx="160" cy="84" r="28" fill="#146445" />
-          <text x="160" y="89" text-anchor="middle" fill="#f4fbf7" font-size="13" font-weight="700">
+          <rect width="320" height="168" rx="16" fill="#121214" />
+          <circle cx="160" cy="84" r="28" fill="#c81e2c" />
+          <text x="160" y="89" text-anchor="middle" fill="#fff7f7" font-size="13" font-weight="700">
             左
           </text>
-          <g fill="#fffcf8" stroke="#0e4c34" stroke-width="2">
+          <g fill="#2a2a30" stroke="#f4f4f5" stroke-width="2">
             <circle cx="160" cy="28" r="14" />
             <circle cx="78" cy="84" r="14" />
             <circle cx="160" cy="140" r="14" />
             <circle cx="242" cy="84" r="14" />
           </g>
-          <g fill="#1c1915" font-size="12" font-weight="700" text-anchor="middle">
+          <g fill="#f4f4f5" font-size="12" font-weight="700" text-anchor="middle">
             <text x="160" y="33">1</text>
             <text x="78" y="89">2</text>
             <text x="160" y="145">3</text>
@@ -121,14 +121,14 @@ const steps = [
           <path
             d="M146 40C112 46 92 62 84 74"
             fill="none"
-            stroke="#0e4c34"
+            stroke="#ff9aa2"
             stroke-width="2.4"
             stroke-linecap="round"
           />
           <path
             d="m90 62-8 14 12-2"
             fill="none"
-            stroke="#0e4c34"
+            stroke="#ff9aa2"
             stroke-width="2.4"
             stroke-linejoin="round"
           />
@@ -186,7 +186,7 @@ const steps = [
   padding: 0.7rem;
   border: 1px solid var(--line);
   border-radius: 14px;
-  background: #fff;
+  background: var(--surface-2);
 }
 
 .glyph {
