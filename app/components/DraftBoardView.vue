@@ -10,7 +10,7 @@ import {
 import {
   cardLabel,
   composerWarning,
-  directionText,
+  roundLabel,
   needsConfirm,
   registerModeText,
   warningText,
@@ -39,7 +39,7 @@ const form = computed(() => ({
   editor: props.editor,
   editingPackId: props.editingPackId,
 }));
-const heading = computed(() => directionText(props.draft));
+const heading = computed(() => roundLabel(props.draft));
 const confirm = computed(() => needsConfirm(form.value));
 const warning = computed(() => composerWarning(form.value));
 const language = ref<DeckListLanguage>(props.poolLanguage);

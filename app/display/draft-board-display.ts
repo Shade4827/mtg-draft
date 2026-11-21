@@ -31,9 +31,8 @@ export const cardSearchError = "カードを検索できません。";
 export const deckListLookupError = "カード名を照合できません。";
 export const poolArtLoadError = "画像を読み込めません。テキストは保存できます。";
 
-export function directionText(draft: DraftPublicView): string {
-  if (draft.direction === "ccw") return `${draft.round}巡目 · 左へ渡します`;
-  return `${draft.round}巡目 · 右へ渡します`;
+export function roundLabel(draft: DraftPublicView): string {
+  return `${draft.round}巡目`;
 }
 
 export function registerModeText(mode: DraftPublicView["mode"]): string {

@@ -2,7 +2,6 @@
 import type { HomeScreenProps } from "../display/home-screen";
 import AppIcon from "./AppIcon.vue";
 import AppShell from "./AppShell.vue";
-import PassDiagram from "./PassDiagram.vue";
 
 defineProps<HomeScreenProps>();
 
@@ -22,14 +21,6 @@ function textValue(event: Event): string {
       <section class="intro">
         <h1>ルームを作る</h1>
         <p class="muted">参加する人には、作ったあとのリンクを渡します。</p>
-        <div class="pass-row">
-          <PassDiagram
-            direction="ccw"
-            title="1巡目・3巡目"
-            caption="左へ渡します。席は 1→2→3→4 です。"
-          />
-          <PassDiagram direction="cw" title="2巡目" caption="右へ渡します。席は 1→4→3→2 です。" />
-        </div>
       </section>
       <form class="panel form" @submit.prevent="emit('create')">
         <label class="field">
@@ -66,18 +57,6 @@ function textValue(event: Event): string {
   display: flex;
   flex-direction: column;
   gap: 0.8rem;
-}
-
-.pass-row {
-  display: grid;
-  gap: 0.75rem;
-}
-
-@media (min-width: 520px) {
-  .pass-row {
-    grid-template-columns: 1fr 1fr;
-    max-width: 28rem;
-  }
 }
 
 .form {

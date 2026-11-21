@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { IconName } from "./AppIcon.vue";
 import AppIcon from "./AppIcon.vue";
-import PassDiagram from "./PassDiagram.vue";
 
 defineProps<{ open: boolean }>();
 
@@ -12,8 +11,7 @@ const steps: { icon: IconName; title: string; text: string }[] = [
   { icon: "enter", title: "参加", text: "リンクを開き、表示名を入れます。" },
   { icon: "layers", title: "パックを登録", text: "開封したカードを入れます。" },
   { icon: "check", title: "ピック", text: "1枚選んで確定します。" },
-  { icon: "pass", title: "パス", text: "残りを隣の席へ渡します。" },
-  { icon: "download", title: "保存", text: "自分のピックを書き出します。" },
+  { icon: "download", title: "保存", text: "終わったら自分のピックを書き出します。" },
 ];
 </script>
 
@@ -54,28 +52,13 @@ const steps: { icon: IconName; title: string; text: string }[] = [
           </li>
           <li>ログインはありません。リンクと表示名で参加し、同じブラウザなら続きから戻れます。</li>
           <li>見えるのは自分のカードだけです。</li>
+          <li>席順は自動で決まります。ピックすると、パックは次の人に回ります。</li>
           <li>確定したピックは取り消せません。確定前なら選び直せます。</li>
           <li>
-            開始前の退室は、参加者から外れます。開始後に画面を離れても席は残り、同じリンクから戻れます。
+            開始前の退室は、参加者から外れます。開始後に離れても進行は続き、同じリンクから戻れます。
           </li>
           <li>最後の操作から24時間たつと、ルームは消えます。</li>
         </ul>
-      </section>
-
-      <section class="help-block">
-        <h3>パスの向き</h3>
-        <div class="pass-row">
-          <PassDiagram
-            direction="ccw"
-            title="1巡目・3巡目"
-            caption="左へ渡します。席の番号は 1→2→3→4 です。"
-          />
-          <PassDiagram
-            direction="cw"
-            title="2巡目"
-            caption="右へ渡します。席の番号は 1→4→3→2 です。"
-          />
-        </div>
       </section>
 
       <section class="help-block">
@@ -138,17 +121,6 @@ const steps: { icon: IconName; title: string; text: string }[] = [
   border-radius: 12px;
   background: var(--bg-accent);
   color: var(--accent-text);
-}
-
-.pass-row {
-  display: grid;
-  gap: 0.8rem;
-}
-
-@media (min-width: 640px) {
-  .pass-row {
-    grid-template-columns: 1fr 1fr;
-  }
 }
 
 .step-no {

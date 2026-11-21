@@ -17,7 +17,6 @@ import Users from "lucide-vue-next/dist/esm/icons/users";
 import Crown from "lucide-vue-next/dist/esm/icons/crown";
 import TriangleAlert from "lucide-vue-next/dist/esm/icons/triangle-alert";
 import Pencil from "lucide-vue-next/dist/esm/icons/pencil";
-import IterationCcw from "lucide-vue-next/dist/esm/icons/iteration-ccw";
 import Orbit from "lucide-vue-next/dist/esm/icons/orbit";
 
 const icons = {
@@ -37,7 +36,6 @@ const icons = {
   star: Crown,
   alert: TriangleAlert,
   pencil: Pencil,
-  pass: IterationCcw,
   orbit: Orbit,
 } satisfies Record<string, FunctionalComponent<LucideProps>>;
 

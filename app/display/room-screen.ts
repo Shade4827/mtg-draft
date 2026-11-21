@@ -52,7 +52,7 @@ export function roomStatusLabel(room: RoomView): string {
     return "4人そろいました";
   }
   const draft = room.draft;
-  if (!draft) return "席は決まっています。ルームを作り直してください。";
+  if (!draft) return "進行の状態がありません。ルームを作り直してください。";
   if (draft.step === "register") {
     return `${draft.round}巡目 · 登録 ${draft.registeredPackCount} / 4`;
   }
@@ -72,7 +72,7 @@ export function leavePromptCopy(phase: RoomView["phase"] | undefined): {
   if (phase === "started") {
     return {
       title: "この画面を離れますか？",
-      body: "席は残ります。同じリンクから戻れます。",
+      body: "進行は続きます。同じリンクから戻れます。",
       confirm: "離れる",
     };
   }

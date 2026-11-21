@@ -109,7 +109,6 @@ function confirmLeave(): void {
               <span v-if="person.participantId === participantId" class="chip chip-ink"
                 >あなた</span
               >
-              <span v-if="person.seat != null" class="chip">席 {{ person.seat }}</span>
               <span v-if="person.registered" class="chip">登録済み</span>
               <span v-if="person.picking" class="chip">ピック中</span>
               <span v-if="person.waiting" class="chip">受け取り待ち</span>
