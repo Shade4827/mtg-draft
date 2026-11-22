@@ -54,11 +54,13 @@ const steps: { icon: IconName; title: string; text: string }[] = [
 
       <ol class="flow">
         <li v-for="(step, index) in steps" :key="step.icon">
-          <span class="step-icon">
-            <AppIcon :name="step.icon" />
-          </span>
-          <p class="step-no">{{ index + 1 }}</p>
-          <p class="step-title">{{ step.title }}</p>
+          <div class="step-head">
+            <p class="step-no">{{ index + 1 }}</p>
+            <span class="step-icon">
+              <AppIcon :name="step.icon" />
+            </span>
+            <p class="step-title">{{ step.title }}</p>
+          </div>
           <p class="muted">{{ step.text }}</p>
         </li>
       </ol>
@@ -98,8 +100,8 @@ const steps: { icon: IconName; title: string; text: string }[] = [
 }
 
 .flow {
-  display: grid;
-  grid-template-columns: 1fr;
+  display: flex;
+  flex-direction: column;
   gap: 0.7rem;
   margin: 0.2rem 0 0;
   padding: 0;
@@ -107,20 +109,24 @@ const steps: { icon: IconName; title: string; text: string }[] = [
 }
 
 .flow li {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  grid-template-rows: auto auto auto;
-  column-gap: 0.75rem;
-  align-items: center;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
   padding: 0.7rem;
   border: 1px solid var(--line);
   border-radius: 14px;
   background: var(--surface-2);
 }
 
+.step-head {
+  display: flex;
+  gap: 0.7rem;
+  align-items: center;
+}
+
 .step-icon {
-  grid-row: 1 / span 3;
   display: grid;
+  flex: none;
   place-items: center;
   width: 52px;
   height: 52px;
@@ -136,6 +142,7 @@ const steps: { icon: IconName; title: string; text: string }[] = [
 }
 
 .step-title {
+  min-width: 0;
   font-weight: 700;
 }
 
@@ -163,17 +170,5 @@ const steps: { icon: IconName; title: string; text: string }[] = [
   color: var(--ink);
   font-family: ui-monospace, "Cascadia Code", "Source Code Pro", monospace;
   font-size: 0.85rem;
-}
-
-@media (min-width: 720px) {
-  .flow {
-    grid-template-columns: 1fr 1fr;
-  }
-}
-
-@media (min-width: 980px) {
-  .flow {
-    grid-template-columns: 1fr 1fr 1fr;
-  }
 }
 </style>

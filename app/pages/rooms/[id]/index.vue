@@ -5,6 +5,7 @@ import {
   parseServerEvent,
   type ServerEvent,
 } from "#shared/draft-room";
+import { saveDisplayName, takeRejoinName } from "#shared/display-name";
 import { loadParticipantId } from "#shared/participant-id";
 import {
   applyRoomServerEvent,
@@ -15,8 +16,8 @@ import {
   type RoomPresence,
 } from "#shared/room-connection";
 import { pageTitle } from "#shared/site";
-import DraftBoard from "../../components/DraftBoard.vue";
-import RoomScreen from "../../components/RoomScreen.vue";
+import DraftBoard from "../../../components/DraftBoard.vue";
+import RoomScreen from "../../../components/RoomScreen.vue";
 
 const route = useRoute();
 const requestUrl = useRequestURL();
@@ -50,7 +51,18 @@ const isHost = computed(
 onMounted(() => {
   if (!roomId.value) return;
   participantId.value = loadParticipantId();
+  const returning = takeRejoinName(roomId.value);
+  if (returning) {
+    nameInput.value = returning;
+    pendingName = returning;
+  }
   connect();
+});
+
+watch(presence, (value) => {
+  if (value !== "left" || !roomId.value) return;
+  saveDisplayName(roomId.value, nameInput.value);
+  void navigateTo(`/rooms/${roomId.value}/left`);
 });
 
 onUnmounted(() => {

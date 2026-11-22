@@ -33,9 +33,7 @@ const canStart = computed(
 );
 const notice = computed(() => presenceNotice(props.presence));
 const failure = computed(() => presenceIsFailure(props.presence));
-const showJoin = computed(
-  () => props.presence === "need_name" || props.presence === "kicked" || props.presence === "left",
-);
+const showJoin = computed(() => props.presence === "need_name" || props.presence === "kicked");
 const prompt = computed(() => leavePromptCopy(props.room?.phase));
 
 function canKick(targetId: string): boolean {
@@ -54,7 +52,31 @@ function confirmLeave(): void {
 
 <template>
   <AppShell>
-    <div class="room-page stack">
+    <div v-if="showJoin" class="center-stage">
+      <form class="panel stack center-card" @submit.prevent="emit('submitName')">
+        <p v-if="notice">{{ notice }}</p>
+        <label class="field">
+          <span>表示名</span>
+          <input
+            id="display-name"
+            :value="nameInput"
+            type="text"
+            autocomplete="nickname"
+            @input="emit('update:nameInput', textValue($event))"
+          />
+        </label>
+        <p v-if="actionError" class="error-banner" role="alert">
+          <AppIcon name="alert" />
+          <span>{{ actionError }}</span>
+        </p>
+        <button class="btn btn-primary btn-block" type="submit">
+          <AppIcon name="enter" />
+          <span>この部屋に参加する</span>
+        </button>
+      </form>
+    </div>
+
+    <div v-else class="room-page stack">
       <p v-if="notice && failure" class="error-banner" role="alert">
         <AppIcon name="alert" />
         <span>{{ notice }}</span>
@@ -70,7 +92,7 @@ function confirmLeave(): void {
         class="room-grid"
         :class="{ 'has-board': room?.phase === 'started' }"
       >
-        <section v-if="room?.phase !== 'started'" class="panel stack">
+        <section v-if="room?.phase === 'lobby'" class="panel stack">
           <label class="field">
             <span>この部屋のリンク</span>
             <input id="room-url" :value="shareUrl" readonly />
@@ -79,22 +101,6 @@ function confirmLeave(): void {
             <AppIcon :name="copied ? 'check' : 'copy'" />
             <span>{{ copied ? "コピーしました" : "コピー" }}</span>
           </button>
-          <form v-if="showJoin" class="stack" @submit.prevent="emit('submitName')">
-            <label class="field">
-              <span>表示名</span>
-              <input
-                id="display-name"
-                :value="nameInput"
-                type="text"
-                autocomplete="nickname"
-                @input="emit('update:nameInput', textValue($event))"
-              />
-            </label>
-            <button class="btn btn-primary" type="submit">
-              <AppIcon name="enter" />
-              <span>この部屋に参加する</span>
-            </button>
-          </form>
         </section>
 
         <section v-if="room" class="panel stack">
@@ -195,6 +201,10 @@ function confirmLeave(): void {
 .room-grid {
   display: grid;
   gap: 0.9rem;
+}
+
+.center-card {
+  width: min(24rem, 100%);
 }
 
 .room-grid:not(.has-board) {
