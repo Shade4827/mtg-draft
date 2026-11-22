@@ -46,7 +46,6 @@ watch(
         · カードデータと画像は <a :href="scryfallUrl">Scryfall</a> を使っています。 ·
         <NuxtLink to="/licenses">ライセンス</NuxtLink>
       </p>
-      <p>{{ site.host }}</p>
       <p v-if="metaError" class="error-banner" role="alert">
         <AppIcon name="alert" />
         <span>カードデータを読み込めません。</span>

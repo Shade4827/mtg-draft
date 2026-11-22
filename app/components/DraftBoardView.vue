@@ -353,7 +353,6 @@ function saveFile(filename: string, contents: string, mime: string): void {
             </label>
           </div>
         </fieldset>
-        <p class="muted">日本語名がなければ英語名</p>
         <div class="row-actions">
           <button type="button" class="btn btn-ghost" @click="saveText">
             <AppIcon name="file" />
@@ -368,7 +367,6 @@ function saveFile(filename: string, contents: string, mime: string): void {
           <AppIcon name="alert" />
           <span>{{ poolArtError }}</span>
         </p>
-        <p class="muted">画像は Scryfall</p>
       </div>
     </div>
   </section>

@@ -10,27 +10,27 @@ const steps: { icon: IconName; title: string; text: string }[] = [
   {
     icon: "plus",
     title: "部屋を作る",
-    text: "主催者が表示名を入れて部屋を作り、表示されたリンクを友達に送ります。",
+    text: "部屋を作成して、表示されたリンクを共有します。",
   },
   {
     icon: "enter",
     title: "参加する",
-    text: "友達はリンクを開き、表示名を入れて参加します。途中で閉じても、同じリンクから戻れます。",
+    text: "共有されたリンクから部屋に参加します。途中で閉じても、同じリンクから戻れます。",
   },
   {
     icon: "layers",
     title: "パックを登録する",
-    text: "開けたパックを、各自で登録するか、主催者が4人分をまとめて登録します。",
+    text: "実際に開けたパックの内容を登録します。まとめて登録することもできます。",
   },
   {
     icon: "check",
-    title: "ピックする",
-    text: "1枚選んで確定すると、そのカードが自分のピックになり、残りは自動で次の人へ回ります。",
+    title: "ドラフトする",
+    text: "登録したカードでドラフトを行います。順番は自動的に決まります。",
   },
   {
     icon: "download",
     title: "保存する",
-    text: "3巡が終わると、自分のピックを手元に保存できます。",
+    text: "ドラフトが終わると、自分のピックを手元に保存できます。",
   },
 ];
 </script>
@@ -54,39 +54,39 @@ const steps: { icon: IconName; title: string; text: string }[] = [
 
       <ol class="flow">
         <li v-for="(step, index) in steps" :key="step.icon">
-          <div class="step-head">
-            <p class="step-no">{{ index + 1 }}</p>
-            <span class="step-icon">
-              <AppIcon :name="step.icon" />
-            </span>
-            <p class="step-title">{{ step.title }}</p>
+          <span class="step-icon">
+            <AppIcon :name="step.icon" />
+          </span>
+          <div class="step-copy">
+            <p class="step-heading">
+              <span class="step-no">{{ index + 1 }}</span>
+              {{ step.title }}
+            </p>
+            <p class="muted">{{ step.text }}</p>
           </div>
-          <p class="muted">{{ step.text }}</p>
         </li>
       </ol>
 
       <section class="help-block">
-        <h3>進め方</h3>
-        <ul>
-          <li>4人。始め方は主催者が選び、3巡とも同じ。</li>
-          <li>席は自動。見えるのは自分のカードだけ。</li>
-          <li>開始前に出ると外れる。開始後は同じリンクで戻れる。</li>
-          <li>24時間たつと、部屋は消える。</li>
-        </ul>
-      </section>
-
-      <section class="help-block">
         <h3>パックの登録</h3>
-        <p class="muted">カード名かリスト。セットと番号は無視。</p>
+        <p class="muted">以下の形式でまとめて登録できます。日本語と英語のみに対応しています。</p>
         <pre class="sample">
 1 Lightning Bolt
 1 稲妻</pre>
-        <p class="muted">枚数が違っても、確認すれば登録できる。</p>
       </section>
 
       <section class="help-block">
         <h3>保存</h3>
-        <p class="muted">日本語か英語。日本語名がなければ英語名。HTML の画像は Scryfall。</p>
+        <p class="muted">ドラフトが終わると、自分のピックをテキストファイルかHTMLファイルで保存できます。</p>
+      </section>
+
+      <section class="help-block">
+        <h3>注意事項</h3>
+        <ul>
+          <li>4人用のドラフトボードです。</li>
+          <li>ドラフトは3巡です。</li>
+          <li>24時間たつと、部屋は消えます。</li>
+        </ul>
       </section>
     </div>
   </div>
@@ -110,18 +110,12 @@ const steps: { icon: IconName; title: string; text: string }[] = [
 
 .flow li {
   display: flex;
-  flex-direction: column;
-  gap: 0.45rem;
+  gap: 0.7rem;
+  align-items: center;
   padding: 0.7rem;
   border: 1px solid var(--line);
   border-radius: 14px;
   background: var(--surface-2);
-}
-
-.step-head {
-  display: flex;
-  gap: 0.7rem;
-  align-items: center;
 }
 
 .step-icon {
@@ -135,15 +129,26 @@ const steps: { icon: IconName; title: string; text: string }[] = [
   color: var(--accent-text);
 }
 
-.step-no {
-  color: var(--faint);
-  font-size: 0.75rem;
+.step-copy {
+  min-width: 0;
+}
+
+.step-copy p {
+  margin: 0;
+}
+
+.step-copy p + p {
+  margin-top: 0.2rem;
+}
+
+.step-heading {
   font-weight: 700;
 }
 
-.step-title {
-  min-width: 0;
-  font-weight: 700;
+.step-no {
+  margin-right: 0.4rem;
+  color: var(--faint);
+  font-size: 0.75rem;
 }
 
 .help-block {
