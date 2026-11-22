@@ -16,6 +16,7 @@ import FileText from "lucide-vue-next/dist/esm/icons/file-text";
 import Users from "lucide-vue-next/dist/esm/icons/users";
 import Crown from "lucide-vue-next/dist/esm/icons/crown";
 import TriangleAlert from "lucide-vue-next/dist/esm/icons/triangle-alert";
+import Info from "lucide-vue-next/dist/esm/icons/info";
 import Pencil from "lucide-vue-next/dist/esm/icons/pencil";
 import Orbit from "lucide-vue-next/dist/esm/icons/orbit";
 
@@ -35,6 +36,7 @@ const icons = {
   users: Users,
   star: Crown,
   alert: TriangleAlert,
+  info: Info,
   pencil: Pencil,
   orbit: Orbit,
 } satisfies Record<string, FunctionalComponent<LucideProps>>;

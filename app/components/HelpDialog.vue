@@ -30,7 +30,7 @@ const steps: { icon: IconName; title: string; text: string }[] = [
   {
     icon: "download",
     title: "保存する",
-    text: "ドラフトが終わると、自分のピックを手元に保存できます。",
+    text: "ドラフトが終わると、自分のピックをテキストファイルかHTMLファイルで手元に保存できます。",
   },
 ];
 </script>
@@ -63,25 +63,23 @@ const steps: { icon: IconName; title: string; text: string }[] = [
               {{ step.title }}
             </p>
             <p class="muted">{{ step.text }}</p>
+            <template v-if="index === 2">
+              <p class="muted">
+                以下の形式でまとめて登録できます。日本語と英語のみに対応しています。
+              </p>
+              <pre class="sample">
+1 Lightning Bolt
+1 稲妻</pre>
+            </template>
           </div>
         </li>
       </ol>
 
-      <section class="help-block">
-        <h3>パックの登録</h3>
-        <p class="muted">以下の形式でまとめて登録できます。日本語と英語のみに対応しています。</p>
-        <pre class="sample">
-1 Lightning Bolt
-1 稲妻</pre>
-      </section>
-
-      <section class="help-block">
-        <h3>保存</h3>
-        <p class="muted">ドラフトが終わると、自分のピックをテキストファイルかHTMLファイルで保存できます。</p>
-      </section>
-
-      <section class="help-block">
-        <h3>注意事項</h3>
+      <section class="note">
+        <h3>
+          <AppIcon name="info" />
+          注意事項
+        </h3>
         <ul>
           <li>4人用のドラフトボードです。</li>
           <li>ドラフトは3巡です。</li>
@@ -111,7 +109,7 @@ const steps: { icon: IconName; title: string; text: string }[] = [
 .flow li {
   display: flex;
   gap: 0.7rem;
-  align-items: center;
+  align-items: flex-start;
   padding: 0.7rem;
   border: 1px solid var(--line);
   border-radius: 14px;
@@ -167,7 +165,7 @@ const steps: { icon: IconName; title: string; text: string }[] = [
 }
 
 .sample {
-  margin: 0;
+  margin: 0.35rem 0 0;
   padding: 0.7rem 0.8rem;
   overflow: auto;
   border-radius: 12px;
@@ -175,5 +173,31 @@ const steps: { icon: IconName; title: string; text: string }[] = [
   color: var(--ink);
   font-family: ui-monospace, "Cascadia Code", "Source Code Pro", monospace;
   font-size: 0.85rem;
+}
+
+.note {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.75rem 0.85rem;
+  border: 1px solid #3d5c78;
+  border-radius: 14px;
+  background: #15202b;
+}
+
+.note h3 {
+  display: flex;
+  gap: 0.45rem;
+  align-items: center;
+  color: #b9d7ff;
+}
+
+.note ul {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.note li + li {
+  margin-top: 0.28rem;
 }
 </style>
