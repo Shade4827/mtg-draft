@@ -20,12 +20,12 @@ const steps: { icon: IconName; title: string; text: string }[] = [
   {
     icon: "layers",
     title: "パックを登録する",
-    text: "実際に開けたパックの内容を登録します。まとめて登録することもできます。",
+    text: "実際に開けたパックの内容を登録します。以下の形式でまとめて登録することもできます。日本語と英語のみに対応しています。",
   },
   {
     icon: "check",
     title: "ドラフトする",
-    text: "登録したカードでドラフトを行います。順番は自動的に決まります。",
+    text: "登録したカードでドラフトを行います。パックを回す順番は自動で決まります。",
   },
   {
     icon: "download",
@@ -63,14 +63,9 @@ const steps: { icon: IconName; title: string; text: string }[] = [
               {{ step.title }}
             </p>
             <p class="muted">{{ step.text }}</p>
-            <template v-if="index === 2">
-              <p class="muted">
-                以下の形式でまとめて登録できます。日本語と英語のみに対応しています。
-              </p>
-              <pre class="sample">
+            <pre v-if="index === 2" class="sample">
 1 Lightning Bolt
 1 稲妻</pre>
-            </template>
           </div>
         </li>
       </ol>
@@ -81,8 +76,9 @@ const steps: { icon: IconName; title: string; text: string }[] = [
           注意事項
         </h3>
         <ul>
-          <li>4人用のドラフトボードです。</li>
+          <li>4人でドラフトします。</li>
           <li>ドラフトは3巡です。</li>
+          <li>開始前に部屋を出ると、参加者から外れます。</li>
           <li>24時間たつと、部屋は消えます。</li>
         </ul>
       </section>
