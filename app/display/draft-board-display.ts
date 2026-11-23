@@ -1,5 +1,10 @@
 import type { CardSummary } from "#shared/cards";
-import type { DeckListLanguage, DeckListPreview, PoolCardArt } from "#shared/deck-list";
+import type {
+  DeckListLanguage,
+  DeckListPreview,
+  DeckListPreviewLine,
+  PoolCardArt,
+} from "#shared/deck-list";
 import type { DraftPublicView, PhysicalCard, YourDraftView } from "#shared/draft-room";
 
 export interface DraftFormState {
@@ -20,6 +25,7 @@ export interface DraftBoardViewProps extends DraftFormState {
   deckListBusy: boolean;
   deckListError: string;
   deckList: DeckListPreview | null;
+  importFailures: DeckListPreviewLine[];
   poolLanguage: DeckListLanguage;
   poolArt: PoolCardArt[];
   poolArtBusy: boolean;

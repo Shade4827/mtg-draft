@@ -170,7 +170,7 @@ function confirmLeave(): void {
           </button>
         </section>
 
-        <section v-if="room?.phase === 'started'" class="panel board-panel">
+        <section v-if="room?.phase === 'started'" class="board-panel">
           <slot name="board" />
         </section>
       </div>

@@ -244,6 +244,7 @@ export function draftScene(input: {
       | "deckListBusy"
       | "deckListError"
       | "deckList"
+      | "importFailures"
       | "poolLanguage"
       | "poolArt"
       | "poolArtBusy"
@@ -286,6 +287,7 @@ export function draftScene(input: {
       deckListBusy: false,
       deckListError: "",
       deckList: null,
+      importFailures: [],
       poolLanguage: "ja",
       poolArt: [],
       poolArtBusy: false,

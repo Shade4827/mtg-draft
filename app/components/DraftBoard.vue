@@ -15,13 +15,12 @@ import {
   isPoolOracleId,
   parseDeckList,
   resolveDeckList,
-  type MatchedDeckEntry,
+  type DeckListPreviewLine,
   type PoolCardArt,
 } from "#shared/deck-list";
 import type { DraftPublicView, PhysicalCard, YourDraftView } from "#shared/draft-room";
 import {
   cardSearchError,
-  composerWarning,
   deckListLookupError,
   poolArtLoadError,
 } from "../display/draft-board-display";
@@ -53,7 +52,8 @@ const deckListText = ref("");
 const deckListBusy = ref(false);
 const deckListError = ref("");
 const deckList = ref<ReturnType<typeof deckListPreview> | null>(null);
-const matchedEntries = ref<MatchedDeckEntry[]>([]);
+const importFailures = ref<DeckListPreviewLine[]>([]);
+const listOpen = ref(false);
 const poolArt = ref<PoolCardArt[]>([]);
 const poolArtBusy = ref(false);
 const poolArtError = ref("");
@@ -72,6 +72,7 @@ watch(
     pendingSave.value = false;
     editor.value = [];
     editingPackId.value = null;
+    importFailures.value = [];
   },
 );
 
@@ -80,8 +81,8 @@ watch(deckListText, () => {
   lookupAbort?.abort();
   deckList.value = null;
   deckListError.value = "";
-  matchedEntries.value = [];
   deckListBusy.value = false;
+  importFailures.value = [];
 });
 
 watch(
@@ -215,7 +216,6 @@ async function resolveList(): Promise<void> {
   deckListError.value = "";
   const parsed = parseDeckList(deckListText.value);
   if (parsed.tooLong || parsed.entries.length === 0) {
-    matchedEntries.value = [];
     deckListBusy.value = false;
     deckList.value = deckListPreview({
       parsed,
@@ -236,52 +236,32 @@ async function resolveList(): Promise<void> {
     });
     if (current !== lookupSeq) return;
     const resolved = resolveDeckList(parsed.entries, response.cards);
-    matchedEntries.value = resolved.matched;
-    deckList.value = deckListPreview({
-      parsed,
-      resolved,
-      warning: ruleWarning(resolved.matchedCount),
-    });
+    const preview = deckListPreview({ parsed, resolved, warning: "" });
+    if (preview.violation || resolved.matchedCount === 0) {
+      deckList.value = preview;
+      return;
+    }
+    const cards = expandDeckList(resolved.matched).map((card) => ({
+      cardId: crypto.randomUUID(),
+      oracleId: card.oracleId,
+      nameEn: card.nameEn,
+      nameJa: card.nameJa,
+    }));
+    if (cards.length === 0 || cards.length > DECK_LIST_MAX_CARDS) {
+      deckList.value = preview;
+      return;
+    }
+    editor.value = cards;
+    importFailures.value = preview.lines.filter((line) => line.status === "failed");
+    deckList.value = null;
+    listOpen.value = false;
   } catch {
     if (current !== lookupSeq) return;
     deckListError.value = deckListLookupError;
     deckList.value = null;
-    matchedEntries.value = [];
   } finally {
     if (current === lookupSeq) deckListBusy.value = false;
   }
-}
-
-function applyDeckList(): void {
-  const preview = deckList.value;
-  const matched = matchedEntries.value;
-  if (!preview || preview.violation || matched.length === 0) return;
-  const cards = expandDeckList(matched).map((card) => ({
-    cardId: crypto.randomUUID(),
-    oracleId: card.oracleId,
-    nameEn: card.nameEn,
-    nameJa: card.nameJa,
-  }));
-  if (cards.length === 0 || cards.length > DECK_LIST_MAX_CARDS) return;
-  editor.value = cards;
-  deckList.value = null;
-  matchedEntries.value = [];
-}
-
-function ruleWarning(matchedCount: number): string {
-  if (matchedCount === 0) return "";
-  const blank: PhysicalCard = {
-    cardId: "00000000-0000-4000-8000-000000000000",
-    oracleId: "00000000-0000-4000-8000-000000000000",
-    nameEn: "card",
-    nameJa: null,
-  };
-  return composerWarning({
-    draft: props.draft,
-    you: props.you,
-    editor: Array.from({ length: matchedCount }, () => blank),
-    editingPackId: editingPackId.value,
-  });
 }
 
 function savePack(): void {
@@ -308,21 +288,23 @@ function savePack(): void {
     :editor="editor"
     :editing-pack-id="editingPackId"
     :deck-list-text="deckListText"
+    :list-open="listOpen"
     :deck-list-busy="deckListBusy"
     :deck-list-error="deckListError"
     :deck-list="deckList"
+    :import-failures="importFailures"
     pool-language="ja"
     :pool-art="poolArt"
     :pool-art-busy="poolArtBusy"
     :pool-art-error="poolArtError"
     @update:query="query = $event"
     @update:deck-list-text="deckListText = $event"
+    @update:list-open="listOpen = $event"
     @add="addCard"
     @remove="removeCard"
     @edit="editPack"
     @save="savePack"
     @resolve-deck-list="void resolveList()"
-    @apply-deck-list="applyDeckList"
     @command="emit('command', $event)"
   />
 </template>

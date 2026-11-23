@@ -8,7 +8,6 @@ import {
   draftScene,
   editorCards,
   failedDeckLine,
-  matchedDeckLine,
   packId,
   registerSelf,
   roundPools,
@@ -61,7 +60,13 @@ const warned = draftScene({
     packs: [savedPack(["confirmed_count"])],
   },
   flags: { [IDS.host]: { registered: true } },
-  form: { editor: editorCards.slice(0, 2) },
+  form: {
+    editor: editorCards.slice(0, 2),
+    importFailures: [
+      failedDeckLine(2, "1 Not a Real Card", "カードデータにありません"),
+      failedDeckLine(3, "*F*", "この行は読み取れません"),
+    ],
+  },
 });
 
 const editing = draftScene({
@@ -224,23 +229,28 @@ export const Round3 = {
 
 const textInput = registerSelf(IDS.host, { deckListText: deckListSample, listOpen: true });
 const textMatched = registerSelf(IDS.host, {
-  deckListText: deckListSample,
-  listOpen: true,
-  deckList: deckListView([
-    matchedDeckLine(2, 1, catalog.bolt),
-    matchedDeckLine(3, 2, catalog.counter),
-    matchedDeckLine(4, 1, catalog.birds),
-    matchedDeckLine(7, 1, catalog.sol),
-  ]),
+  editor: [
+    ...editorCards,
+    {
+      cardId: "d0000000-0000-4000-8000-000000000014",
+      oracleId: catalog.sol.oracleId,
+      nameEn: catalog.sol.nameEn,
+      nameJa: catalog.sol.nameJa,
+    },
+    {
+      cardId: "d0000000-0000-4000-8000-000000000015",
+      oracleId: catalog.counter.oracleId,
+      nameEn: catalog.counter.nameEn,
+      nameJa: catalog.counter.nameJa,
+    },
+  ],
 });
 const textPartial = registerSelf(IDS.host, {
-  deckListText: "1 Lightning Bolt (2XM) 117\n1 Not a Real Card\n*F*",
-  listOpen: true,
-  deckList: deckListView([
-    matchedDeckLine(1, 1, catalog.bolt),
+  editor: editorCards.slice(0, 1),
+  importFailures: [
     failedDeckLine(2, "1 Not a Real Card", "カードデータにありません"),
     failedDeckLine(3, "*F*", "この行は読み取れません"),
-  ]),
+  ],
 });
 const textViolation = draftScene({
   viewerId: IDS.host,
@@ -249,19 +259,12 @@ const textViolation = draftScene({
   mode: "self",
   confirmedCount: 15,
   registeredPackCount: 1,
-  you: { canRegister: true, packs: [savedPack(["confirmed_count"])] },
+  you: { canRegister: true, packs: [savedPack()] },
   flags: { [IDS.host]: { registered: true } },
   form: {
-    deckListText: "1 Lightning Bolt\n1 対抗呪文\n1 極楽鳥",
+    deckListText: "1 存在しないカード",
     listOpen: true,
-    deckList: deckListView(
-      [
-        matchedDeckLine(1, 1, catalog.bolt),
-        matchedDeckLine(2, 1, catalog.counter),
-        matchedDeckLine(3, 1, catalog.birds),
-      ],
-      { warning: "この巡の枚数（15枚）と違います。" },
-    ),
+    deckList: deckListView([], { violation: "一致したカードがないため、パックに入れられません。" }),
   },
 });
 
