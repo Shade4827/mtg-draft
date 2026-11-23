@@ -13,7 +13,6 @@ import {
   roundLabel,
   needsConfirm,
   registerModeText,
-  savedPackWarning,
   type DraftBoardViewProps,
 } from "../display/draft-board-display";
 import AppIcon from "./AppIcon.vue";
@@ -111,10 +110,6 @@ function saveHtml(): void {
   );
 }
 
-function packWarning(warnings: readonly string[]): string {
-  return savedPackWarning(warnings, form.value);
-}
-
 function saveFile(filename: string, contents: string, mime: string): void {
   const blob = new Blob([contents], { type: mime });
   const url = URL.createObjectURL(blob);
@@ -153,9 +148,6 @@ function saveFile(filename: string, contents: string, mime: string): void {
               <span>編集</span>
             </button>
           </div>
-          <p v-if="packWarning(pack.warnings)" class="warning">
-            {{ packWarning(pack.warnings) }}
-          </p>
           <ul class="plain-list names">
             <li v-for="item in pack.cards" :key="item.cardId">{{ cardLabel(item) }}</li>
           </ul>

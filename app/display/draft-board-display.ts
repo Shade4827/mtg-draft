@@ -56,13 +56,13 @@ export function needsConfirm(state: DraftFormState): boolean {
   );
 }
 
-// 画面の基準は最初のパックの枚数。ホスト方式以外は、巡で確定した枚数を使う。
+// 基準は最初のパックの枚数。無ければ、この巡で確定した枚数。
 function referencePackCount(state: DraftFormState): number | null {
   return state.you.firstPackCount ?? state.draft.confirmedCount;
 }
 
 export function countMismatchText(count: number): string {
-  return `最初のパックの枚数（${count}枚）と違います。`;
+  return `この巡の枚数（${count}枚）と違います。`;
 }
 
 export function composerWarning(state: DraftFormState): string {
@@ -74,11 +74,4 @@ export function composerWarning(state: DraftFormState): string {
 
 export function cardLabel(card: PhysicalCard): string {
   return card.nameJa ? `${card.nameJa}（${card.nameEn}）` : card.nameEn;
-}
-
-export function savedPackWarning(warnings: readonly string[], state: DraftFormState): string {
-  if (!warnings.some((item) => item === "confirmed_count" || item === "first_pack")) return "";
-  const count = referencePackCount(state);
-  if (count == null) return "";
-  return countMismatchText(count);
 }

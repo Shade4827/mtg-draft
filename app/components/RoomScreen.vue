@@ -147,7 +147,7 @@ function confirmLeave(): void {
           <div v-if="isHost && room.phase === 'lobby'" class="actions">
             <button
               type="button"
-              class="btn btn-ghost"
+              class="btn btn-primary"
               :disabled="!canStart"
               @click="emit('start', 'self')"
             >
@@ -156,7 +156,7 @@ function confirmLeave(): void {
             </button>
             <button
               type="button"
-              class="btn btn-ghost"
+              class="btn btn-primary"
               :disabled="!canStart"
               @click="emit('start', 'host')"
             >
