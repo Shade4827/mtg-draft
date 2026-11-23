@@ -5,17 +5,19 @@ import {
   parseServerEvent,
   type ServerEvent,
 } from "#shared/draft-room";
+import { saveDisplayName, takeRejoinName } from "#shared/display-name";
 import { loadParticipantId } from "#shared/participant-id";
 import {
   applyRoomServerEvent,
   applyRoomSocketClose,
+  leaveRoomLocally,
   roomErrorMessage,
   type RoomConnectionState,
   type RoomPresence,
 } from "#shared/room-connection";
 import { pageTitle } from "#shared/site";
-import DraftBoard from "../../components/DraftBoard.vue";
-import RoomScreen from "../../components/RoomScreen.vue";
+import DraftBoard from "../../../components/DraftBoard.vue";
+import RoomScreen from "../../../components/RoomScreen.vue";
 
 const route = useRoute();
 const requestUrl = useRequestURL();
@@ -24,7 +26,7 @@ const roomId = computed(() => (isRoomId(rawId.value) ? rawId.value : ""));
 const shareUrl = computed(() => new URL(`/rooms/${roomId.value}`, requestUrl.origin).href);
 
 useHead({
-  title: pageTitle("ルーム"),
+  title: pageTitle("部屋"),
   htmlAttrs: { lang: "ja" },
 });
 
@@ -49,7 +51,18 @@ const isHost = computed(
 onMounted(() => {
   if (!roomId.value) return;
   participantId.value = loadParticipantId();
+  const returning = takeRejoinName(roomId.value);
+  if (returning) {
+    nameInput.value = returning;
+    pendingName = returning;
+  }
   connect();
+});
+
+watch(presence, (value) => {
+  if (value !== "left" || !roomId.value) return;
+  saveDisplayName(roomId.value, nameInput.value);
+  void navigateTo(`/rooms/${roomId.value}/left`);
 });
 
 onUnmounted(() => {
@@ -125,6 +138,15 @@ function submitName(): void {
 
 function start(mode: "self" | "host"): void {
   send({ type: "start", participantId: participantId.value, mode });
+}
+
+function leaveRoom(): void {
+  if (room.value?.phase === "lobby") {
+    send({ type: "leave", participantId: participantId.value });
+    return;
+  }
+  commit(leaveRoomLocally(connection()));
+  socket?.close();
 }
 
 function kick(targetId: string): void {
@@ -206,6 +228,7 @@ async function copyUrl(): Promise<void> {
     @submit-name="submitName"
     @start="start"
     @kick="kick"
+    @leave="leaveRoom"
   >
     <template #board>
       <DraftBoard

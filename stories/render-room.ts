@@ -10,8 +10,12 @@ export function roomStory(
   state: RoomConnectionState,
   scene: Pick<Scene, "participantId" | "board">,
   copied = false,
+  confirmLeave = false,
 ): StoryObj {
-  const room: RoomScreenProps = roomProps(state, scene.participantId, copied);
+  const room: RoomScreenProps = {
+    ...roomProps(state, scene.participantId, copied),
+    confirmLeave,
+  };
   const board: DraftBoardViewProps | null = state.room ? scene.board : null;
   return {
     render: () => ({

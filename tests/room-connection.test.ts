@@ -1,8 +1,14 @@
 import { describe, expect, it } from "vite-plus/test";
-import { KICKED_CLOSE_CODE, ROOM_EXPIRED_CLOSE_CODE, type RoomView } from "../shared/draft-room";
+import {
+  KICKED_CLOSE_CODE,
+  LEFT_CLOSE_CODE,
+  ROOM_EXPIRED_CLOSE_CODE,
+  type RoomView,
+} from "../shared/draft-room";
 import {
   applyRoomServerEvent,
   applyRoomSocketClose,
+  leaveRoomLocally,
   type RoomConnectionState,
 } from "../shared/room-connection";
 
@@ -65,7 +71,17 @@ describe("ルーム画面の接続", () => {
     expect(next.presence).toBe("room_gone");
     expect(next.room).toBeNull();
     expect(next.stopped).toBe(true);
-    expect(next.actionError).toContain("残っていません");
+    expect(next.actionError).toBe("");
+  });
+
+  it("退室は追い出しと分け、画面のエラーには重ねない", () => {
+    const next = applyRoomServerEvent(connected(), { type: "left" }, hostId);
+    expect(next.presence).toBe("left");
+    expect(next.room).toBeNull();
+    expect(next.stopped).toBe(true);
+    expect(next.kicked).toBe(false);
+    expect(next.actionError).toBe("");
+    expect(leaveRoomLocally(connected()).presence).toBe("left");
   });
 
   it("在室中の操作エラーでは卓を消さない", () => {
@@ -103,6 +119,13 @@ describe("ルーム画面の接続", () => {
     expect(expired.state.presence).toBe("room_gone");
     expect(expired.state.stopped).toBe(true);
     expect(expired.state.room).toBeNull();
+    expect(expired.state.actionError).toBe("");
+
+    const left = applyRoomSocketClose(connected(), LEFT_CLOSE_CODE);
+    expect(left.retry).toBe(false);
+    expect(left.state.presence).toBe("left");
+    expect(left.state.stopped).toBe(true);
+    expect(left.state.kicked).toBe(false);
 
     const kicked = applyRoomSocketClose(connected(), KICKED_CLOSE_CODE);
     expect(kicked.retry).toBe(false);

@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
   compatibilityDate: "2026-11-08",
+  css: ["~/assets/design.css"],
   devtools: { enabled: true },
   typescript: {
     nodeTsConfig: {

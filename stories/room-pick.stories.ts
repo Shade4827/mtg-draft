@@ -93,7 +93,7 @@ const done = draftScene({
 export const YourTurn = { name: "自分の番", ...roomStory(joined(yourTurn), yourTurn) };
 export const Selected = { name: "カード選択中", ...roomStory(joined(selected), selected) };
 export const Waiting = {
-  name: "パス待ち（受け取り待ち）",
+  name: "パック待ち",
   ...roomStory(joined(waitingPack), waitingPack),
 };
 export const EmptyHand = { name: "手元にパックがない", ...roomStory(joined(nothing), nothing) };

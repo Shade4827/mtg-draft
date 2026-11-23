@@ -113,9 +113,9 @@ describe("パック登録", () => {
     expect(room.participants.find((person) => person.participantId === people.delta)?.seat).toBe(4);
   });
 
-  it("開始時の登録方法のまま、最初のパックで枚数を確認する", () => {
+  it("開始時の登録方法のまま、最初のパックの枚数がこの巡の枚数になる", () => {
     let room = table();
-    const unconfirmed = applyClientCommand(
+    const duplicate = applyClientCommand(
       room,
       {
         type: "save_pack",
@@ -125,9 +125,9 @@ describe("パック登録", () => {
       },
       options(),
     );
-    expect(unconfirmed).toEqual({ ok: false, code: "invalid_card" });
+    expect(duplicate).toEqual({ ok: false, code: "invalid_card" });
 
-    const needsConfirm = applyClientCommand(
+    const saved = applyClientCommand(
       room,
       {
         type: "save_pack",
@@ -137,9 +137,9 @@ describe("パック登録", () => {
       },
       options(),
     );
-    expect(needsConfirm).toEqual({ ok: false, code: "need_count_confirm" });
-
-    room = save(room, people.host, [card(1, "Lightning Bolt"), card(2, "Bolt")]);
+    expect(saved.ok).toBe(true);
+    if (!saved.ok) return;
+    room = saved.room;
     expect(room.draft?.confirmedCount).toBe(2);
     expect(room.draft?.mode).toBe("self");
 

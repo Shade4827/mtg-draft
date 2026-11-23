@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/vue3-vite";
 import HomeScreen from "../app/components/HomeScreen.vue";
 import { createErrorText } from "../app/display/home-screen";
-import { catalog, homeReady, searchHits } from "./fixtures";
+import { homeReady } from "./fixtures";
 
 const meta = {
   title: "トップ",
@@ -17,8 +17,13 @@ export const Initial: Story = {
   args: homeReady,
 };
 
+export const Help: Story = {
+  name: "使い方",
+  args: { ...homeReady, helpOpen: true },
+};
+
 export const Creating: Story = {
-  name: "ルームを作成しています",
+  name: "接続中",
   args: { ...homeReady, displayName: "アカリ", creating: true },
 };
 
@@ -31,7 +36,7 @@ export const InvalidName: Story = {
 };
 
 export const RoomsUnavailable: Story = {
-  name: "ルームに接続できない",
+  name: "部屋を作れない",
   args: {
     ...homeReady,
     displayName: "アカリ",
@@ -40,42 +45,12 @@ export const RoomsUnavailable: Story = {
 };
 
 export const CreateFailed: Story = {
-  name: "ルームを作成できない",
+  name: "部屋の作成に失敗",
   args: {
     ...homeReady,
     displayName: "アカリ",
     createError: createErrorText({}),
   },
-};
-
-export const QueryTooShort: Story = {
-  name: "検索は2文字未満",
-  args: { ...homeReady, query: "火", reason: "too_short" },
-};
-
-export const Searching: Story = {
-  name: "検索中",
-  args: { ...homeReady, query: "稲妻", searching: true },
-};
-
-export const SearchFailed: Story = {
-  name: "検索失敗",
-  args: { ...homeReady, query: "稲妻", searchError: true },
-};
-
-export const SearchHits: Story = {
-  name: "検索結果あり",
-  args: { ...homeReady, query: "稲妻", cards: searchHits },
-};
-
-export const OneFace: Story = {
-  name: "片面カードの検索結果",
-  args: { ...homeReady, query: "極楽", cards: [catalog.birds] },
-};
-
-export const NoHits: Story = {
-  name: "該当するカードがない",
-  args: { ...homeReady, query: "zzzzzz" },
 };
 
 export const NoCardData: Story = {

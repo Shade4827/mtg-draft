@@ -8,7 +8,6 @@ import {
   draftScene,
   editorCards,
   failedDeckLine,
-  matchedDeckLine,
   packId,
   registerSelf,
   roundPools,
@@ -33,7 +32,7 @@ const noHits = registerSelf(IDS.host, { query: "zzzzzz" });
 const searching = registerSelf(IDS.host, { query: "稲妻", searching: true });
 const searchError = registerSelf(IDS.host, { query: "稲妻", searchError: searchMiss });
 const confirming = registerSelf(IDS.host, { editor: editorCards });
-const confirmed = registerSelf(IDS.host, { editor: editorCards, confirmCount: true });
+const confirmed = registerSelf(IDS.host, { editor: editorCards });
 
 const waiting = draftScene({
   viewerId: IDS.host,
@@ -61,7 +60,13 @@ const warned = draftScene({
     packs: [savedPack(["confirmed_count"])],
   },
   flags: { [IDS.host]: { registered: true } },
-  form: { editor: editorCards.slice(0, 2) },
+  form: {
+    editor: editorCards.slice(0, 2),
+    importFailures: [
+      failedDeckLine(2, "1 Not a Real Card", "カードデータにありません"),
+      failedDeckLine(3, "*F*", "この行は読み取れません"),
+    ],
+  },
 });
 
 const editing = draftScene({
@@ -194,23 +199,23 @@ export const SelfEditing = {
   ...roomStory(joined(editing), editing),
 };
 export const HostHits = {
-  name: "ホスト登録・検索結果あり",
+  name: "主催者登録・検索結果あり",
   ...roomStory(joined(hostRegister), hostRegister),
 };
 export const HostMiss = {
-  name: "ホスト登録・検索結果なし",
+  name: "主催者登録・検索結果なし",
   ...roomStory(joined(hostNoHits), hostNoHits),
 };
 export const HostConfirm = {
-  name: "ホスト登録・枚数確認待ち",
+  name: "主催者登録・枚数確認待ち",
   ...roomStory(joined(hostConfirm), hostConfirm),
 };
 export const HostWaiting = {
-  name: "ホスト登録・他席は登録待ち",
+  name: "主催者登録・他席は登録待ち",
   ...roomStory(joined(hostWaiting), hostWaiting),
 };
 export const HostWarning = {
-  name: "ホスト登録・最初のパックと枚数が違う",
+  name: "主催者登録・最初のパックと枚数が違う",
   ...roomStory(joined(hostCountWarning), hostCountWarning),
 };
 export const Round2 = {
@@ -222,23 +227,30 @@ export const Round3 = {
   ...roomStory(joined(round3), round3),
 };
 
-const textInput = registerSelf(IDS.host, { deckListText: deckListSample });
+const textInput = registerSelf(IDS.host, { deckListText: deckListSample, listOpen: true });
 const textMatched = registerSelf(IDS.host, {
-  deckListText: deckListSample,
-  deckList: deckListView([
-    matchedDeckLine(2, 1, catalog.bolt),
-    matchedDeckLine(3, 2, catalog.counter),
-    matchedDeckLine(4, 1, catalog.birds),
-    matchedDeckLine(7, 1, catalog.sol),
-  ]),
+  editor: [
+    ...editorCards,
+    {
+      cardId: "d0000000-0000-4000-8000-000000000014",
+      oracleId: catalog.sol.oracleId,
+      nameEn: catalog.sol.nameEn,
+      nameJa: catalog.sol.nameJa,
+    },
+    {
+      cardId: "d0000000-0000-4000-8000-000000000015",
+      oracleId: catalog.counter.oracleId,
+      nameEn: catalog.counter.nameEn,
+      nameJa: catalog.counter.nameJa,
+    },
+  ],
 });
 const textPartial = registerSelf(IDS.host, {
-  deckListText: "1 Lightning Bolt (2XM) 117\n1 Not a Real Card\n*F*",
-  deckList: deckListView([
-    matchedDeckLine(1, 1, catalog.bolt),
+  editor: editorCards.slice(0, 1),
+  importFailures: [
     failedDeckLine(2, "1 Not a Real Card", "カードデータにありません"),
     failedDeckLine(3, "*F*", "この行は読み取れません"),
-  ]),
+  ],
 });
 const textViolation = draftScene({
   viewerId: IDS.host,
@@ -247,18 +259,12 @@ const textViolation = draftScene({
   mode: "self",
   confirmedCount: 15,
   registeredPackCount: 1,
-  you: { canRegister: true, packs: [savedPack(["confirmed_count"])] },
+  you: { canRegister: true, packs: [savedPack()] },
   flags: { [IDS.host]: { registered: true } },
   form: {
-    deckListText: "1 Lightning Bolt\n1 対抗呪文\n1 極楽鳥",
-    deckList: deckListView(
-      [
-        matchedDeckLine(1, 1, catalog.bolt),
-        matchedDeckLine(2, 1, catalog.counter),
-        matchedDeckLine(3, 1, catalog.birds),
-      ],
-      { warning: "確認した 15 枚と違います。このまま登録できます。" },
-    ),
+    deckListText: "1 存在しないカード",
+    listOpen: true,
+    deckList: deckListView([], { violation: "一致したカードがないため、パックに入れられません。" }),
   },
 });
 

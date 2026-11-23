@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
+import { fanContentNotice } from "../shared/site";
 import {
   DECK_LIST_MAX_CARDS,
   DECK_LIST_MAX_LINES,
@@ -355,6 +356,7 @@ describe("formatPoolHtml", () => {
     expect(html).not.toMatch(/\s117\b/);
     expect(html).not.toContain("<script");
     expect(html.toLowerCase()).not.toContain("javascript:");
+    expect(html).toContain(fanContentNotice);
   });
 
   it("英語では英語名と裏面の alt を英語にする", () => {

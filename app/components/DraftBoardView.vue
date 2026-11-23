@@ -1,28 +1,32 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import type { CardSummary } from "#shared/cards";
-import { formatDeckList, formatPoolHtml, type DeckListLanguage } from "#shared/deck-list";
+import {
+  formatDeckList,
+  formatPoolHtml,
+  trustedScryfallImageUrl,
+  type DeckListLanguage,
+} from "#shared/deck-list";
 import {
   cardLabel,
   composerWarning,
-  directionText,
-  needsConfirm,
-  warningText,
+  roundLabel,
+  registerModeText,
   type DraftBoardViewProps,
 } from "../display/draft-board-display";
+import AppIcon from "./AppIcon.vue";
 
 const props = defineProps<DraftBoardViewProps>();
 
 const emit = defineEmits<{
   "update:query": [value: string];
-  "update:confirmCount": [value: boolean];
   "update:deckListText": [value: string];
+  "update:listOpen": [value: boolean];
   add: [card: CardSummary];
   remove: [cardId: string];
   edit: [packId: string];
   save: [];
   resolveDeckList: [];
-  applyDeckList: [];
   command: [command: { type: "select_card"; cardId: string } | { type: "confirm_pick" }];
 }>();
 
@@ -32,10 +36,40 @@ const form = computed(() => ({
   editor: props.editor,
   editingPackId: props.editingPackId,
 }));
-const heading = computed(() => directionText(props.draft));
-const confirm = computed(() => needsConfirm(form.value));
+const heading = computed(() =>
+  props.draft.step === "complete" ? "終了" : roundLabel(props.draft),
+);
 const warning = computed(() => composerWarning(form.value));
+
+function closeList(): void {
+  emit("update:listOpen", false);
+}
 const language = ref<DeckListLanguage>(props.poolLanguage);
+const poolGroups = computed(() => {
+  const groups: {
+    key: string;
+    label: string;
+    count: number;
+    front: string | null;
+    back: string | null;
+  }[] = [];
+  for (const card of props.you.pool) {
+    const found = groups.find((group) => group.key === card.oracleId);
+    if (found) {
+      found.count += 1;
+      continue;
+    }
+    const art = props.poolArt.find((item) => item.oracleId === card.oracleId);
+    groups.push({
+      key: card.oracleId,
+      label: cardLabel(card),
+      count: 1,
+      front: trustedScryfallImageUrl(art?.imageNormal),
+      back: trustedScryfallImageUrl(art?.imageNormalBack),
+    });
+  }
+  return groups;
+});
 
 watch(
   () => props.poolLanguage,
@@ -50,10 +84,6 @@ function textValue(event: Event): string {
 
 function areaValue(event: Event): string {
   return event.target instanceof HTMLTextAreaElement ? event.target.value : "";
-}
-
-function checkedValue(event: Event): boolean {
-  return event.target instanceof HTMLInputElement ? event.target.checked : false;
 }
 
 function resultLabel(card: CardSummary): string {
@@ -92,167 +122,181 @@ function saveFile(filename: string, contents: string, mime: string): void {
 </script>
 
 <template>
-  <section class="board">
-    <p class="hint">{{ heading }}</p>
-    <p v-if="draft.step === 'register' || draft.step === 'pick'" class="hint">
-      {{
-        draft.mode === "host"
-          ? "このドラフトは、ホストが4人分のパックを登録します。方法は開始のときに決まり、3巡とも変わりません。"
-          : "このドラフトは、各自が自分のパックを登録します。方法は開始のときに決まり、3巡とも変わりません。"
-      }}
-    </p>
-
-    <div v-if="draft.step === 'register'">
-      <p v-if="draft.confirmedCount != null" class="hint">
-        この巡の確認済み枚数は {{ draft.confirmedCount }} 枚です。
-      </p>
-      <ul v-if="you.packs.length > 0">
-        <li v-for="(pack, index) in you.packs" :key="pack.packId">
-          <span>パック {{ index + 1 }}（{{ pack.cards.length }} 枚）</span>
-          <span v-for="item in pack.warnings" :key="item" class="tag">{{ warningText(item) }}</span>
-          <button type="button" @click="emit('edit', pack.packId)">編集</button>
-          <ul>
-            <li v-for="item in pack.cards" :key="item.cardId">{{ cardLabel(item) }}</li>
-          </ul>
-        </li>
-      </ul>
-      <p v-if="draft.mode === 'host' && !isHost" class="hint">
-        ホストが {{ draft.registeredPackCount }} / 4 パックを登録しています。
-      </p>
-      <p v-else-if="!you.canRegister" class="hint">
-        自分のパックは登録済みです。ほかの人を待っています。
-      </p>
-      <form v-else class="editor" @submit.prevent="emit('save')">
-        <label for="pack-query">カード名</label>
-        <input
-          id="pack-query"
-          :value="query"
-          type="search"
-          autocomplete="off"
-          placeholder="英語・日本語の一部"
-          @input="emit('update:query', textValue($event))"
-        />
-        <p v-if="searching" class="hint">検索しています…</p>
-        <p v-else-if="searchError" class="hint">{{ searchError }}</p>
-        <ul v-if="results.length > 0">
-          <li v-for="result in results" :key="result.oracleId">
-            <span>{{ resultLabel(result) }}</span>
-            <button type="button" @click="emit('add', result)">追加</button>
+  <section class="board stack">
+    <template v-if="draft.step === 'register'">
+      <section class="panel stack">
+        <div class="section-head">
+          <h2>{{ heading }}</h2>
+          <p class="muted">{{ registerModeText(draft.mode, isHost) }}</p>
+        </div>
+        <p v-if="draft.confirmedCount != null" class="chip">
+          この巡は {{ draft.confirmedCount }} 枚
+        </p>
+        <p v-if="draft.mode === 'host' && !isHost" class="muted">
+          登録 {{ draft.registeredPackCount }} / 4
+        </p>
+        <p v-else-if="!you.canRegister" class="muted">登録済み</p>
+        <form v-else class="editor" @submit.prevent="emit('save')">
+          <div class="register-bar">
+            <button type="button" class="btn btn-ghost" @click="emit('update:listOpen', true)">
+              <AppIcon name="search" />
+              <span>カードリストを読み込む</span>
+            </button>
+            <button type="submit" class="btn btn-primary" :disabled="editor.length === 0">
+              <AppIcon name="layers" />
+              <span>{{ editingPackId ? "更新する" : "登録する" }}</span>
+            </button>
+          </div>
+          <div v-if="warning || importFailures.length > 0" class="register-notes stack">
+            <p v-if="warning" class="warning-banner">{{ warning }}</p>
+            <div v-if="importFailures.length > 0" class="error-banner" role="alert">
+              <AppIcon name="alert" />
+              <ul class="fail-lines">
+                <li v-for="line in importFailures" :key="line.key">
+                  {{ line.lineNumber }}行目 {{ line.summary }}
+                </li>
+              </ul>
+            </div>
+          </div>
+          <div class="editor-main stack">
+            <label class="field">
+              <span>カード名</span>
+              <input
+                id="pack-query"
+                :value="query"
+                type="search"
+                autocomplete="off"
+                placeholder="カード名の一部"
+                @input="emit('update:query', textValue($event))"
+              />
+            </label>
+            <p v-if="searching" class="muted">検索しています…</p>
+            <p v-else-if="searchError" class="error-banner" role="alert">
+              <AppIcon name="alert" />
+              <span>{{ searchError }}</span>
+            </p>
+            <p v-else-if="query.trim().length === 1" class="muted">2文字から</p>
+            <p v-else-if="query.trim().length >= 2 && results.length === 0" class="muted">
+              見つかりません
+            </p>
+            <ul v-if="results.length > 0" class="plain-list">
+              <li v-for="result in results" :key="result.oracleId" class="hit">
+                <span class="thumbs">
+                  <img
+                    v-if="result.imageSmall"
+                    :src="result.imageSmall"
+                    :alt="resultLabel(result)"
+                  />
+                  <img v-if="result.imageSmallBack" :src="result.imageSmallBack" alt="" />
+                </span>
+                <span class="hit-name">{{ resultLabel(result) }}</span>
+                <button type="button" class="btn btn-small btn-ghost" @click="emit('add', result)">
+                  <AppIcon name="plus" />
+                  <span>追加</span>
+                </button>
+              </li>
+            </ul>
+          </div>
+          <div class="editor-side stack">
+            <p class="muted">{{ editor.length }} 枚</p>
+            <ul class="plain-list">
+              <li v-for="item in editor" :key="item.cardId" class="hit">
+                <span class="hit-name">{{ cardLabel(item) }}</span>
+                <button
+                  type="button"
+                  class="btn btn-small btn-ghost"
+                  @click="emit('remove', item.cardId)"
+                >
+                  <AppIcon name="close" />
+                  <span>外す</span>
+                </button>
+              </li>
+            </ul>
+            <p v-if="draft.mode === 'self' && you.packs.length > 0 && !editingPackId" class="muted">
+              再登録で置き換え
+            </p>
+          </div>
+        </form>
+      </section>
+      <section v-if="you.packs.length > 0" class="panel stack">
+        <ul class="plain-list">
+          <li v-for="(pack, index) in you.packs" :key="pack.packId" class="pack">
+            <div class="section-head">
+              <span>パック {{ index + 1 }} · {{ pack.cards.length }}枚</span>
+              <button
+                type="button"
+                class="btn btn-small btn-ghost"
+                @click="emit('edit', pack.packId)"
+              >
+                <AppIcon name="pencil" />
+                <span>編集</span>
+              </button>
+            </div>
+            <ul class="plain-list names">
+              <li v-for="item in pack.cards" :key="item.cardId">{{ cardLabel(item) }}</li>
+            </ul>
           </li>
         </ul>
-        <label for="deck-list">テキストでまとめて入れる</label>
-        <textarea
-          id="deck-list"
-          :value="deckListText"
-          rows="6"
-          spellcheck="false"
-          autocomplete="off"
-          placeholder="1 Lightning Bolt (2XM) 117"
-          @input="emit('update:deckListText', areaValue($event))"
-        ></textarea>
-        <p class="hint">セットと番号は無視します。空行と Deck、Sideboard、About も無視します。</p>
+      </section>
+    </template>
+
+    <section v-else-if="draft.step === 'pick'" class="panel stack">
+      <div class="section-head">
+        <h2>{{ heading }}</h2>
+      </div>
+      <div class="stack">
+        <p class="chip">ピック待ち {{ you.queueCount }}</p>
+        <p v-if="you.hand.length === 0 && you.queueCount === 0" class="muted">パックはありません</p>
+        <p v-else-if="you.hand.length === 0" class="muted">前の人を待っています</p>
+        <ul v-else class="hand">
+          <li v-for="item in you.hand" :key="item.cardId">
+            <button
+              type="button"
+              class="btn choice"
+              :class="{ selected: item.cardId === you.selectedCardId }"
+              :aria-pressed="item.cardId === you.selectedCardId"
+              @click="emit('command', { type: 'select_card', cardId: item.cardId })"
+            >
+              <span>{{ cardLabel(item) }}</span>
+              <AppIcon v-if="item.cardId === you.selectedCardId" name="check" />
+            </button>
+          </li>
+        </ul>
         <button
           type="button"
-          :disabled="deckListBusy || deckListText.trim().length === 0"
-          @click="emit('resolveDeckList')"
+          class="btn btn-primary"
+          :disabled="you.hand.length > 0 && you.selectedCardId == null"
+          @click="emit('command', { type: 'confirm_pick' })"
         >
-          {{ deckListBusy ? "読み取っています…" : "一覧を読み取る" }}
+          <AppIcon name="check" />
+          <span>確定</span>
         </button>
-        <p v-if="deckListError" class="hint">{{ deckListError }}</p>
-        <div v-if="deckList">
-          <p v-if="deckList.lines.length > 0" class="hint">
-            一致 {{ deckList.matchedCount }} 枚。読み取れなかった行 {{ deckList.failureCount }} 件。
-          </p>
-          <ul v-if="deckList.lines.length > 0">
-            <li v-for="line in deckList.lines" :key="line.key">
-              <span>{{ line.lineNumber }}行目</span>
-              <span :class="{ problem: line.status === 'failed' }">{{ line.summary }}</span>
-            </li>
-          </ul>
-          <p v-if="deckList.warning" class="hint">{{ deckList.warning }}</p>
-          <p v-if="deckList.violation" class="hint problem">{{ deckList.violation }}</p>
-          <p v-if="deckList.matchedCount > 0 && !deckList.violation" class="hint">
-            いま編集中のカードを、一致した {{ deckList.matchedCount }} 枚に置き換えます。
-          </p>
-          <button
-            type="button"
-            :disabled="deckList.violation.length > 0 || deckList.matchedCount === 0"
-            @click="emit('applyDeckList')"
-          >
-            読み取った {{ deckList.matchedCount }} 枚をパックに入れる
-          </button>
-        </div>
-        <p class="hint">
-          いま {{ editor.length }} 枚です。同じカードを複数回追加すると、別の実物として登録します。
-        </p>
-        <ul>
-          <li v-for="item in editor" :key="item.cardId">
-            <span>{{ cardLabel(item) }}</span>
-            <button type="button" @click="emit('remove', item.cardId)">外す</button>
-          </li>
-        </ul>
-        <label v-if="confirm" class="check">
-          <input
-            :checked="confirmCount"
-            type="checkbox"
-            @change="emit('update:confirmCount', checkedValue($event))"
-          />
-          {{ editor.length }} 枚でよい
-        </label>
-        <p v-if="draft.mode === 'self' && you.packs.length > 0 && !editingPackId" class="hint">
-          もう一度登録すると、今のパックをこの内容に差し替えます。
-        </p>
-        <p v-if="warning" class="hint">{{ warning }}</p>
-        <button type="submit" :disabled="editor.length === 0 || (confirm && !confirmCount)">
-          {{ editingPackId ? "登録を更新する" : "このパックを登録する" }}
-        </button>
-      </form>
-    </div>
+      </div>
+    </section>
 
-    <div v-else-if="draft.step === 'pick'">
-      <p class="hint">
-        カードを選んで確定します。確定したピックは取り消せません。確定する前は、別のカードを選べます。
-      </p>
-      <p class="hint">あなたに溜まっているパック: {{ you.queueCount }} 個</p>
-      <p v-if="you.hand.length === 0 && you.queueCount === 0" class="hint">
-        手元にパックがありません。確定すると、届くまで受け取り待ちになります。
-      </p>
-      <p v-else-if="you.hand.length === 0" class="hint">
-        受け取り待ちです。パックが届いたら、ここに出ます。
-      </p>
-      <ul v-else>
-        <li v-for="item in you.hand" :key="item.cardId">
-          <button
-            type="button"
-            :class="{ selected: item.cardId === you.selectedCardId }"
-            :aria-pressed="item.cardId === you.selectedCardId"
-            @click="emit('command', { type: 'select_card', cardId: item.cardId })"
-          >
-            {{ cardLabel(item) }}
-          </button>
+    <section v-if="draft.step === 'complete' || you.pool.length > 0" class="panel stack">
+      <div v-if="draft.step === 'complete'" class="section-head">
+        <h2>{{ heading }}</h2>
+      </div>
+      <h3 v-if="you.pool.length > 0">あなたのピック</h3>
+      <ul
+        v-if="you.pool.length > 0"
+        class="pool"
+        :class="{ cards: poolGroups.some((group) => group.front) }"
+      >
+        <li v-for="group in poolGroups" :key="group.key" class="pool-card">
+          <div v-if="group.front" class="pool-frame">
+            <img :src="group.front" :alt="group.label" />
+            <img v-if="group.back" :src="group.back" :alt="`${group.label}（裏面）`" />
+            <span class="count-badge">{{ group.count }}</span>
+          </div>
+          <p v-else class="chip">{{ group.count }}</p>
+          <p class="pool-name">{{ group.label }}</p>
         </li>
       </ul>
-      <button
-        type="button"
-        :disabled="you.hand.length > 0 && you.selectedCardId == null"
-        @click="emit('command', { type: 'confirm_pick' })"
-      >
-        確定
-      </button>
-    </div>
-
-    <div v-else>
-      <p class="hint">3 巡のピックが終わりました。ほかの人のピックは見えません。</p>
-    </div>
-
-    <div v-if="you.pool.length > 0">
-      <h3>あなたのピック</h3>
-      <ul>
-        <li v-for="item in you.pool" :key="item.cardId">{{ cardLabel(item) }}</li>
-      </ul>
-      <div v-if="draft.step === 'complete'" class="export">
+      <div v-if="draft.step === 'complete'" class="export stack">
         <fieldset class="language">
-          <legend>保存する言語</legend>
+          <legend class="legend">保存する言語</legend>
           <div class="choices">
             <label class="check">
               <input v-model="language" name="pool-language" type="radio" value="ja" />
@@ -264,142 +308,248 @@ function saveFile(filename: string, contents: string, mime: string): void {
             </label>
           </div>
         </fieldset>
-        <p class="hint">日本語名が無いカードは英語名で保存します。セットと番号は入れません。</p>
-        <div class="actions">
-          <button type="button" @click="saveText">テキストで保存</button>
-          <button type="button" :disabled="poolArtBusy" @click="saveHtml">
-            {{ poolArtBusy ? "画像を読み込んでいます…" : "HTMLで保存" }}
+        <div class="row-actions">
+          <button type="button" class="btn btn-ghost" @click="saveText">
+            <AppIcon name="file" />
+            <span>テキストで保存</span>
+          </button>
+          <button type="button" class="btn btn-primary" :disabled="poolArtBusy" @click="saveHtml">
+            <AppIcon name="download" />
+            <span>{{ poolArtBusy ? "画像を読み込んでいます…" : "HTMLで保存" }}</span>
           </button>
         </div>
-        <p v-if="poolArtError" class="hint">{{ poolArtError }}</p>
-        <p class="hint">HTMLを開くと、画像を Scryfall から読み込みます。</p>
+        <p v-if="poolArtError" class="error-banner" role="alert">
+          <AppIcon name="alert" />
+          <span>{{ poolArtError }}</span>
+        </p>
+      </div>
+    </section>
+
+    <div v-if="listOpen" class="modal" role="presentation" @keydown.esc="closeList">
+      <button type="button" class="modal-backdrop" aria-label="閉じる" @click="closeList"></button>
+      <div
+        class="modal-card stack"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="deck-list-title"
+      >
+        <div class="modal-head">
+          <h2 id="deck-list-title">カードリスト</h2>
+          <button type="button" class="btn btn-ghost btn-small" autofocus @click="closeList">
+            <AppIcon name="close" />
+            <span>閉じる</span>
+          </button>
+        </div>
+        <label class="field">
+          <span>カードリスト</span>
+          <textarea
+            id="deck-list"
+            :value="deckListText"
+            rows="6"
+            spellcheck="false"
+            autocomplete="off"
+            placeholder="1 Lightning Bolt"
+            @input="emit('update:deckListText', areaValue($event))"
+          ></textarea>
+        </label>
+        <button
+          type="button"
+          class="btn btn-primary"
+          :disabled="deckListBusy || deckListText.trim().length === 0"
+          @click="emit('resolveDeckList')"
+        >
+          <AppIcon name="search" />
+          <span>{{ deckListBusy ? "読み取っています…" : "リストを読み取る" }}</span>
+        </button>
+        <p v-if="deckListError" class="error-banner" role="alert">
+          <AppIcon name="alert" />
+          <span>{{ deckListError }}</span>
+        </p>
+        <p v-else-if="deckList?.violation" class="error-banner" role="alert">
+          <AppIcon name="alert" />
+          <span>{{ deckList.violation }}</span>
+        </p>
       </div>
     </div>
   </section>
 </template>
 
 <style scoped>
-.board,
-.hint,
-.actions,
-.editor,
-ul {
-  max-width: 40rem;
+.board {
+  min-width: 0;
 }
 
-.hint,
-button,
-label,
-legend,
-h3 {
-  font-family: ui-sans-serif, system-ui, sans-serif;
-}
-
-h3 {
-  margin: 1.5rem 0 0.4rem;
-  font-size: 1.05rem;
-}
-
-.hint {
-  margin: 0.8rem 0 0;
-  color: #4a433a;
-}
-
-.actions {
+.section-head {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
-}
-
-label {
-  display: block;
-  margin: 1rem 0 0.4rem;
-  font-size: 0.85rem;
-  color: #4a433a;
-}
-
-.check {
-  display: flex;
-  gap: 0.4rem;
+  gap: 0.45rem 0.75rem;
   align-items: center;
+  justify-content: space-between;
 }
 
-input[type="search"],
-textarea {
-  box-sizing: border-box;
-  width: 100%;
-  padding: 0.7rem 0.8rem;
-  border: 1px solid #c9bfb0;
-  border-radius: 0.4rem;
-  font: inherit;
-  color: inherit;
-  background: #fffdf8;
+.pack,
+.hit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.7rem;
+  align-items: center;
+  padding: 0.7rem 0;
+  border-top: 1px solid var(--line);
 }
 
-textarea {
-  min-height: 8rem;
-  resize: vertical;
+.pack {
+  align-items: stretch;
+  flex-direction: column;
 }
 
-button {
-  margin-top: 0.75rem;
-  padding: 0.45rem 0.75rem;
-  border: 1px solid #1c1915;
-  border-radius: 0.4rem;
-  font-size: 0.9rem;
-  color: #f4f0e6;
-  background: #1c1915;
+.pack:first-child {
+  padding-top: 0;
+  border-top: 0;
 }
 
-button:disabled {
-  border-color: #c9bfb0;
-  color: #6b6256;
-  background: #e7e0d4;
+.names li {
+  padding: 0.35rem 0;
 }
 
-button.selected {
-  outline: 3px solid #8a5a12;
+.hit .btn {
+  margin-left: auto;
 }
 
-ul {
-  margin: 0.8rem 0 0;
+.hit-name {
+  min-width: 0;
+}
+
+.thumbs {
+  display: flex;
+  gap: 0.3rem;
+}
+
+.thumbs img {
+  display: block;
+  width: 63px;
+  height: 88px;
+  object-fit: cover;
+  border-radius: 4px;
+  background: var(--surface-2);
+}
+
+.editor {
+  display: grid;
+  gap: 1rem;
+}
+
+.register-bar,
+.register-notes {
+  grid-column: 1 / -1;
+}
+
+.register-bar {
+  display: flex;
+  align-items: stretch;
+  gap: 0.5rem;
+}
+
+.register-bar .btn {
+  flex: 1 1 0;
+  min-width: 0;
+  white-space: normal;
+}
+
+.fail-lines {
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
-li {
+.fail-lines li + li {
+  margin-top: 0.28rem;
+}
+
+.hand {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.choice {
+  width: 100%;
+  justify-content: space-between;
+  border-color: var(--line);
+  background: var(--surface-2);
+  color: var(--ink);
+  text-align: left;
+}
+
+.choice.selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.pool {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pool.cards {
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 0.65rem;
+}
+
+.pool-card {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem 0.75rem;
-  align-items: center;
-  padding: 0.45rem 0;
-  border-top: 1px solid #e0d8cb;
+  flex-direction: column;
+  gap: 0.4rem;
+  align-items: flex-start;
+  padding: 0.45rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
 }
 
-li button {
-  margin-top: 0;
-  margin-left: auto;
+.pool-frame {
+  position: relative;
+  width: 100%;
 }
 
-.tag,
-.problem {
-  color: #8a5a12;
+.pool-frame img,
+.pool-card img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+  background: #0a0a0c;
 }
 
-.tag {
-  font-size: 0.8rem;
+.count-badge {
+  position: absolute;
+  top: 0.35rem;
+  left: 0.35rem;
+  min-width: 1.35rem;
+  padding: 0.05rem 0.35rem;
+  border-radius: 999px;
+  background: rgba(8, 8, 10, 0.86);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.pool-name {
+  font-size: 0.82rem;
+  line-height: 1.35;
 }
 
 .language {
-  margin: 1rem 0 0;
-  padding: 0.45rem 0.8rem 0.7rem;
-  border: 1px solid #e0d8cb;
-  border-radius: 0.4rem;
-}
-
-legend {
-  padding: 0 0.3rem;
-  font-size: 0.85rem;
+  margin: 0;
+  padding: 0.55rem 0.8rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
 }
 
 .choices {
@@ -410,5 +560,16 @@ legend {
 
 .language .check {
   margin: 0;
+}
+
+@media (min-width: 860px) {
+  .editor {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+    align-items: start;
+  }
+
+  .hand {
+    grid-template-columns: 1fr 1fr;
+  }
 }
 </style>

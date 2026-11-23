@@ -1,8 +1,16 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { hostCanKick, hostCanStart, PLAYER_COUNT } from "#shared/draft-room";
-import { site } from "#shared/site";
-import type { RoomScreenProps } from "../display/room-screen";
+import {
+  leavePromptCopy,
+  presenceIsFailure,
+  presenceNotice,
+  roomStatusIsFailure,
+  roomStatusLabel,
+  type RoomScreenProps,
+} from "../display/room-screen";
+import AppIcon from "./AppIcon.vue";
+import AppShell from "./AppShell.vue";
 
 const props = defineProps<RoomScreenProps>();
 
@@ -12,7 +20,10 @@ const emit = defineEmits<{
   submitName: [];
   start: [mode: "self" | "host"];
   kick: [targetId: string];
+  leave: [];
 }>();
+
+const askingLeave = ref(Boolean(props.confirmLeave));
 
 const isHost = computed(
   () => props.room != null && props.room.hostParticipantId === props.participantId,
@@ -20,6 +31,10 @@ const isHost = computed(
 const canStart = computed(
   () => props.room != null && hostCanStart(props.room, props.participantId),
 );
+const notice = computed(() => presenceNotice(props.presence));
+const failure = computed(() => presenceIsFailure(props.presence));
+const showJoin = computed(() => props.presence === "need_name" || props.presence === "kicked");
+const prompt = computed(() => leavePromptCopy(props.room?.phase));
 
 function canKick(targetId: string): boolean {
   return props.room != null && hostCanKick(props.room, props.participantId, targetId);
@@ -28,248 +43,231 @@ function canKick(targetId: string): boolean {
 function textValue(event: Event): string {
   return event.target instanceof HTMLInputElement ? event.target.value : "";
 }
+
+function confirmLeave(): void {
+  askingLeave.value = false;
+  emit("leave");
+}
 </script>
 
 <template>
-  <main>
-    <p class="eyebrow">{{ site.host }}</p>
-    <h1>ルーム</h1>
-    <p v-if="presence === 'invalid'" class="hint">この URL のルームは見つかりません。</p>
-    <template v-else>
-      <p class="lead">共有 URL を開いた人が、表示名を入れて参加します。ログインはありません。</p>
-      <div class="share">
-        <label for="room-url">共有 URL</label>
-        <input id="room-url" :value="shareUrl" readonly />
-        <button type="button" @click="emit('copy')">
-          {{ copied ? "コピーしました" : "コピー" }}
-        </button>
-      </div>
-
-      <p v-if="presence === 'connecting'" class="hint">接続しています…</p>
-      <p v-else-if="presence === 'reconnecting'" class="hint">再接続しています…</p>
-      <p v-else-if="presence === 'room_gone'" class="hint">
-        このルームは残っていません。最初からやり直してください。
-      </p>
-      <p v-else-if="presence === 'room_started'" class="hint">開始後は参加できません。</p>
-      <p v-else-if="presence === 'room_full'" class="hint">満員です。4人までです。</p>
-      <p v-else-if="presence === 'kicked'" class="hint">
-        このルームから出されました。参加し直す場合は、表示名を入れてください。
-      </p>
-
-      <form
-        v-if="presence === 'need_name' || presence === 'kicked'"
-        class="join"
-        @submit.prevent="emit('submitName')"
-      >
-        <label for="display-name">表示名</label>
-        <input
-          id="display-name"
-          :value="nameInput"
-          type="text"
-          autocomplete="nickname"
-          @input="emit('update:nameInput', textValue($event))"
-        />
-        <button type="submit">参加する</button>
-      </form>
-
-      <section v-if="room">
-        <h2>{{ room.phase === "lobby" ? "開始前" : "卓" }}</h2>
-        <p class="hint">
-          <template v-if="room.phase === 'lobby' && room.participants.length < PLAYER_COUNT">
-            {{ room.participants.length }} / {{ PLAYER_COUNT }} 人。4人揃うまで開始できません。
-          </template>
-          <template v-else-if="room.phase === 'lobby'">
-            4人そろいました。ホストが、3巡とも使う登録方法を選んで開始します。
-          </template>
-          <template v-else-if="room.draft?.step === 'register'">
-            {{ room.draft.round }} 巡目。パックの登録 {{ room.draft.registeredPackCount }} / 4。
-          </template>
-          <template v-else-if="room.draft?.step === 'pick'">
-            {{ room.draft.round }} 巡目。ピック中です。
-          </template>
-          <template v-else-if="room.draft?.step === 'complete'">3 巡が終わりました。</template>
-          <template v-else
-            >席順は決まっています。ピックの状態がないので、ルームを作り直してください。</template
-          >
+  <AppShell>
+    <div v-if="showJoin" class="center-stage">
+      <form class="panel stack center-card" @submit.prevent="emit('submitName')">
+        <p v-if="notice">{{ notice }}</p>
+        <label class="field">
+          <span>表示名</span>
+          <input
+            id="display-name"
+            :value="nameInput"
+            type="text"
+            autocomplete="nickname"
+            @input="emit('update:nameInput', textValue($event))"
+          />
+        </label>
+        <p v-if="actionError" class="error-banner" role="alert">
+          <AppIcon name="alert" />
+          <span>{{ actionError }}</span>
         </p>
-        <ul>
-          <li v-for="person in room.participants" :key="person.participantId">
-            <span class="name">{{ person.displayName }}</span>
-            <span v-if="person.isHost" class="tag">ホスト</span>
-            <span v-if="person.participantId === participantId" class="tag">あなた</span>
-            <span v-if="person.seat != null" class="tag">席 {{ person.seat }}</span>
-            <span v-if="person.registered" class="tag">登録済み</span>
-            <span v-if="person.picking" class="tag">ピック中</span>
-            <span v-if="person.waiting" class="tag">受け取り待ち</span>
-            <button
-              v-if="canKick(person.participantId)"
-              type="button"
-              @click="emit('kick', person.participantId)"
-            >
-              追い出す
-            </button>
-          </li>
-        </ul>
-        <div v-if="isHost && room.phase === 'lobby'" class="actions">
-          <button type="button" :disabled="!canStart" @click="emit('start', 'self')">
-            各自が登録して開始
+        <button class="btn btn-primary btn-block" type="submit">
+          <AppIcon name="enter" />
+          <span>この部屋に参加する</span>
+        </button>
+      </form>
+    </div>
+
+    <div v-else-if="failure" class="center-stage">
+      <section class="panel stack center-card">
+        <p class="error-banner" role="alert">
+          <AppIcon name="alert" />
+          <span>{{ notice }}</span>
+        </p>
+        <p v-if="actionError" class="error-banner" role="alert">
+          <AppIcon name="alert" />
+          <span>{{ actionError }}</span>
+        </p>
+      </section>
+    </div>
+
+    <div v-else class="room-page stack">
+      <p v-if="notice" class="status">{{ notice }}</p>
+      <p v-if="actionError" class="error-banner" role="alert">
+        <AppIcon name="alert" />
+        <span>{{ actionError }}</span>
+      </p>
+
+      <div
+        v-if="presence !== 'invalid'"
+        class="room-grid"
+        :class="{ 'has-board': room?.phase === 'started' }"
+      >
+        <section v-if="room?.phase === 'lobby'" class="panel stack">
+          <label class="field">
+            <span>この部屋のリンク</span>
+            <input id="room-url" :value="shareUrl" readonly />
+          </label>
+          <button type="button" class="btn btn-ghost" @click="emit('copy')">
+            <AppIcon :name="copied ? 'check' : 'copy'" />
+            <span>{{ copied ? "コピーしました" : "コピー" }}</span>
           </button>
-          <button type="button" :disabled="!canStart" @click="emit('start', 'host')">
-            ホストが登録して開始
+        </section>
+
+        <section v-if="room" class="panel stack">
+          <div class="section-head">
+            <h2>参加者</h2>
+            <p :class="roomStatusIsFailure(room) ? 'error' : 'chip'">{{ roomStatusLabel(room) }}</p>
+          </div>
+          <ul class="person-list">
+            <li v-for="person in room.participants" :key="person.participantId" class="person">
+              <span class="name">{{ person.displayName }}</span>
+              <span v-if="person.isHost" class="chip">主催者</span>
+              <span v-if="person.participantId === participantId" class="chip chip-ink"
+                >あなた</span
+              >
+              <span v-if="person.registered" class="chip">登録済み</span>
+              <span v-if="person.picking" class="chip">ピック中</span>
+              <span v-if="person.waiting" class="chip">パック待ち</span>
+              <button
+                v-if="canKick(person.participantId)"
+                type="button"
+                class="btn btn-small btn-danger"
+                @click="emit('kick', person.participantId)"
+              >
+                <AppIcon name="kick" />
+                <span>追い出す</span>
+              </button>
+            </li>
+          </ul>
+          <p
+            v-if="!isHost && room.phase === 'lobby' && room.participants.length === PLAYER_COUNT"
+            class="muted"
+          >
+            主催者の開始待ち
+          </p>
+          <div v-if="isHost && room.phase === 'lobby'" class="actions">
+            <button
+              type="button"
+              class="btn btn-primary"
+              :disabled="!canStart"
+              @click="emit('start', 'self')"
+            >
+              <AppIcon name="users" />
+              <span>各自が自分のパックを登録して始める</span>
+            </button>
+            <button
+              type="button"
+              class="btn btn-primary"
+              :disabled="!canStart"
+              @click="emit('start', 'host')"
+            >
+              <AppIcon name="star" />
+              <span>主催者が4人分を登録して始める</span>
+            </button>
+          </div>
+          <button type="button" class="btn btn-danger" @click="askingLeave = true">
+            <AppIcon name="leave" />
+            <span>{{ prompt.action }}</span>
+          </button>
+        </section>
+
+        <section v-if="room?.phase === 'started'" class="board-panel">
+          <slot name="board" />
+        </section>
+      </div>
+    </div>
+
+    <div v-if="askingLeave" class="modal" role="presentation" @keydown.esc="askingLeave = false">
+      <button
+        type="button"
+        class="modal-backdrop"
+        aria-label="キャンセル"
+        @click="askingLeave = false"
+      ></button>
+      <div
+        class="modal-card leave-card stack"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="leave-title"
+      >
+        <h2 id="leave-title">{{ prompt.title }}</h2>
+        <p>{{ prompt.body }}</p>
+        <div class="row-actions">
+          <button type="button" class="btn btn-ghost" autofocus @click="askingLeave = false">
+            <AppIcon name="close" />
+            <span>キャンセル</span>
+          </button>
+          <button type="button" class="btn btn-danger-solid" @click="confirmLeave">
+            <AppIcon name="leave" />
+            <span>{{ prompt.confirm }}</span>
           </button>
         </div>
-        <slot name="board" />
-      </section>
-      <p v-if="actionError" class="hint">{{ actionError }}</p>
-    </template>
-    <p class="back"><NuxtLink to="/">トップへ</NuxtLink></p>
-  </main>
+      </div>
+    </div>
+  </AppShell>
 </template>
 
 <style scoped>
-main {
-  box-sizing: border-box;
-  min-height: 100vh;
-  margin: 0;
-  padding: 4.5rem 1.5rem 3rem;
-  font-family: "Iowan Old Style", Palatino, "Palatino Linotype", "Hiragino Mincho ProN", serif;
-  color: #1c1915;
-  background: #f4f0e6;
+.room-grid {
+  display: grid;
+  gap: 0.9rem;
 }
 
-.eyebrow,
-label,
-.hint,
-.tag,
-button,
-.back {
-  font-family: ui-sans-serif, system-ui, sans-serif;
+.center-card {
+  width: min(24rem, 100%);
 }
 
-.eyebrow {
-  margin: 0 0 0.75rem;
-  font-size: 0.8rem;
-  letter-spacing: 0.08em;
-  text-transform: lowercase;
-  color: #6b6256;
+.room-grid:not(.has-board) {
+  width: min(34rem, 100%);
+  margin-inline: auto;
 }
 
-h1 {
-  margin: 0;
-  font-size: clamp(2.5rem, 6vw, 4rem);
-  font-weight: 600;
-  letter-spacing: -0.03em;
-}
-
-h2 {
-  margin: 2rem 0 0.5rem;
-  font-size: 1.4rem;
-  font-weight: 600;
-}
-
-.lead,
-.hint,
-.share,
-.join,
-ul {
-  max-width: 36rem;
-}
-
-.lead {
-  margin: 1.25rem 0 0;
-  font-size: 1.05rem;
-  line-height: 1.7;
-}
-
-.share,
-.join {
-  margin-top: 1.5rem;
-}
-
-label {
-  display: block;
-  margin-bottom: 0.4rem;
-  font-size: 0.85rem;
-  color: #4a433a;
-}
-
-input {
-  box-sizing: border-box;
-  width: 100%;
-  padding: 0.7rem 0.8rem;
-  border: 1px solid #c9bfb0;
-  border-radius: 0.4rem;
-  font: inherit;
-  color: inherit;
-  background: #fffdf8;
-}
-
-button {
-  margin-top: 0.75rem;
-  padding: 0.55rem 0.9rem;
-  border: 1px solid #1c1915;
-  border-radius: 0.4rem;
-  font-size: 0.9rem;
-  color: #f4f0e6;
-  background: #1c1915;
-}
-
-button:disabled {
-  border-color: #c9bfb0;
-  color: #6b6256;
-  background: #e7e0d4;
-}
-
-.hint {
-  margin: 1rem 0 0;
-  color: #4a433a;
-}
-
-ul {
-  margin: 1rem 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-li {
+.section-head {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem 0.75rem;
   align-items: center;
-  padding: 0.75rem 0;
-  border-top: 1px solid #e0d8cb;
+  justify-content: space-between;
 }
 
-li button {
-  margin-top: 0;
-  margin-left: auto;
+.board-panel {
+  min-width: 0;
+  order: -1;
 }
 
-.name {
-  font-size: 1.15rem;
-}
-
-.tag {
-  font-size: 0.8rem;
-  color: #6b6256;
+.leave-card {
+  width: min(420px, 100%);
 }
 
 .actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  max-width: 40rem;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
 }
 
-.actions button {
-  margin-top: 0.75rem;
+.actions .btn {
+  width: 100%;
+  min-height: 2.75rem;
+  white-space: normal;
+  text-align: center;
+  justify-content: center;
+  text-wrap: balance;
 }
 
-.back {
-  margin-top: 2.5rem;
+.actions .btn span {
+  min-width: 0;
+  text-wrap: balance;
 }
 
-a {
-  color: inherit;
+@media (min-width: 960px) {
+  .room-grid.has-board {
+    grid-template-columns: 280px minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .board-panel {
+    order: 0;
+    grid-column: 2;
+    grid-row: 1;
+  }
 }
 </style>

@@ -1,17 +1,17 @@
-import type { CardMetaResponse, CardSearchResponse, CardSummary } from "#shared/cards";
+import type { CardMetaResponse } from "#shared/cards";
+import { roomErrorMessage } from "#shared/room-connection";
 
 export interface HomeScreenProps {
   displayName: string;
   creating: boolean;
   createError: string;
-  query: string;
-  cards: CardSummary[];
-  searching: boolean;
-  searchError: boolean;
-  reason: CardSearchResponse["reason"] | null;
   meta: CardMetaResponse | null;
   metaError: boolean;
+  helpOpen?: boolean;
 }
+
+export const createRoomError = "部屋を作れませんでした。";
+export const cardDataError = "カードデータを読み込めません。";
 
 export function createErrorText(error: unknown): string {
   const code =
@@ -21,11 +21,8 @@ export function createErrorText(error: unknown): string {
     typeof error.statusMessage === "string"
       ? error.statusMessage
       : "";
-  if (code === "invalid_name") return "表示名は1文字以上40文字以内にしてください。";
-  if (code === "rooms_unavailable") {
-    return "ルームに接続できません。ローカルでは vp run preview を使ってください。";
-  }
-  return "ルームを作成できませんでした。";
+  if (code === "invalid_name") return roomErrorMessage("invalid_name");
+  return createRoomError;
 }
 
 export function formatUpdated(iso: string): string {

@@ -141,6 +141,70 @@ describe("追い出し", () => {
     expect(result).toEqual({ ok: false, code: "cannot_kick_host" });
   });
 
+  it("開始前に退室すると席が空き、ホストが抜けると先に参加した人がホストになる", () => {
+    const room = join(join(lobby(), ids.beta, "B", 2), ids.gamma, "C", 3);
+    const guestLeft = applyClientCommand(
+      room,
+      { type: "leave", participantId: ids.gamma },
+      { now: 4, random: () => 0 },
+    );
+    expect(guestLeft.ok).toBe(true);
+    if (!guestLeft.ok || guestLeft.mutation.kind !== "leave") return;
+    expect(guestLeft.omitParticipantId).toBe(ids.gamma);
+    expect(guestLeft.room.hostParticipantId).toBe(ids.host);
+    expect(guestLeft.room.participants.map((participant) => participant.participantId)).toEqual([
+      ids.host,
+      ids.beta,
+    ]);
+
+    const hostLeft = applyClientCommand(
+      guestLeft.room,
+      { type: "leave", participantId: ids.host },
+      { now: 5, random: () => 0 },
+    );
+    expect(hostLeft.ok).toBe(true);
+    if (!hostLeft.ok || hostLeft.mutation.kind !== "leave") return;
+    expect(hostLeft.room.hostParticipantId).toBe(ids.beta);
+    expect(hostLeft.mutation).toEqual({
+      kind: "leave",
+      targetId: ids.host,
+      hostParticipantId: ids.beta,
+    });
+  });
+
+  it("最後の人が退室したあとの参加者がホストになる", () => {
+    const emptied = applyClientCommand(
+      lobby(),
+      { type: "leave", participantId: ids.host },
+      { now: 2, random: () => 0 },
+    );
+    expect(emptied.ok).toBe(true);
+    if (!emptied.ok) return;
+    expect(emptied.room.participants).toEqual([]);
+    const joined = join(emptied.room, ids.beta, "B", 3);
+    expect(joined.hostParticipantId).toBe(ids.beta);
+    expect(joined.participants.map((participant) => participant.participantId)).toEqual([ids.beta]);
+  });
+
+  it("開始後は退室できない", () => {
+    const started = mustRoom(
+      applyClientCommand(
+        fullLobby(),
+        { type: "start", participantId: ids.host, mode: "self" },
+        {
+          now: 5,
+          random: () => 0,
+        },
+      ),
+    );
+    const result = applyClientCommand(
+      started,
+      { type: "leave", participantId: ids.beta },
+      { now: 6, random: () => 0 },
+    );
+    expect(result).toEqual({ ok: false, code: "already_started" });
+  });
+
   it("開始後は追い出せない", () => {
     const started = mustRoom(
       applyClientCommand(

@@ -246,9 +246,6 @@ function savePack(
   const packId = existing?.packId ?? newPackId(input.nextId);
   const countChanged = !existing || existing.cards.length !== cards.length;
   const isSource = draft.countSourcePackId == null || draft.countSourcePackId === packId;
-  if ((draft.confirmedCount == null || (isSource && countChanged)) && !command.confirmCount) {
-    return { ok: false, code: "need_count_confirm" };
-  }
 
   const pack: RegisteredPack = {
     packId,
@@ -262,7 +259,7 @@ function savePack(
   } else {
     draft.packs.push(pack);
   }
-  if (draft.confirmedCount == null || (isSource && command.confirmCount && countChanged)) {
+  if (draft.confirmedCount == null || (isSource && countChanged)) {
     draft.confirmedCount = cards.length;
     draft.countSourcePackId = packId;
   } else if (draft.countSourcePackId == null) {
