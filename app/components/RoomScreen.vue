@@ -147,7 +147,7 @@ function confirmLeave(): void {
           <div v-if="isHost && room.phase === 'lobby'" class="actions">
             <button
               type="button"
-              class="btn btn-primary"
+              class="btn btn-ghost"
               :disabled="!canStart"
               @click="emit('start', 'self')"
             >
@@ -238,8 +238,15 @@ function confirmLeave(): void {
   width: min(420px, 100%);
 }
 
+.actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
 .actions .btn {
   width: 100%;
+  min-height: 2.75rem;
   white-space: normal;
   text-align: center;
   justify-content: center;

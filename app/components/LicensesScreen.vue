@@ -2,14 +2,10 @@
 import { fanContentNotice, fanContentPolicyUrl, scryfallUrl } from "#shared/site";
 import { thirdPartyEntries } from "#shared/third-party-licenses";
 import AppShell from "./AppShell.vue";
-
-defineProps<{
-  metaError?: boolean;
-}>();
 </script>
 
 <template>
-  <AppShell :meta-error="metaError">
+  <AppShell>
     <article class="licenses">
       <h1>ライセンス</h1>
 
@@ -52,7 +48,8 @@ defineProps<{
   display: flex;
   flex-direction: column;
   gap: 0.9rem;
-  max-width: 46rem;
+  width: min(46rem, 100%);
+  margin-inline: auto;
 }
 
 dl {

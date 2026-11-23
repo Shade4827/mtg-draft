@@ -23,7 +23,7 @@ export const Help: Story = {
 };
 
 export const Creating: Story = {
-  name: "部屋を作っています",
+  name: "接続中",
   args: { ...homeReady, displayName: "アカリ", creating: true },
 };
 

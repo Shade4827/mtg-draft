@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { site } from "#shared/site";
-import { formatUpdated, type HomeScreenProps } from "../display/home-screen";
+import { cardDataError, formatUpdated, type HomeScreenProps } from "../display/home-screen";
 import AppIcon from "./AppIcon.vue";
 import AppShell from "./AppShell.vue";
 
@@ -17,7 +17,7 @@ function textValue(event: Event): string {
 </script>
 
 <template>
-  <AppShell :help-open="helpOpen" :meta="meta" :meta-error="metaError">
+  <AppShell :help-open="helpOpen">
     <div class="home">
       <section class="intro">
         <h1>{{ site.name }}</h1>
@@ -44,9 +44,13 @@ function textValue(event: Event): string {
         </p>
         <button class="btn btn-primary btn-block" type="submit" :disabled="creating">
           <AppIcon name="plus" />
-          <span>{{ creating ? "部屋を作っています…" : "部屋を作る" }}</span>
+          <span>{{ creating ? "接続中…" : "部屋を作る" }}</span>
         </button>
-        <p v-if="meta && meta.cardCount > 0" class="meta-note">
+        <p v-if="metaError || (meta && meta.cardCount === 0)" class="error-banner" role="alert">
+          <AppIcon name="alert" />
+          <span>{{ cardDataError }}</span>
+        </p>
+        <p v-else-if="meta && meta.cardCount > 0" class="meta-note">
           カードデータ更新日
           <time v-if="meta.updatedAt" :datetime="meta.updatedAt">{{
             formatUpdated(meta.updatedAt)

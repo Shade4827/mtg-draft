@@ -10,6 +10,9 @@ export interface HomeScreenProps {
   helpOpen?: boolean;
 }
 
+export const createRoomError = "部屋を作れませんでした。";
+export const cardDataError = "カードデータを読み込めません。";
+
 export function createErrorText(error: unknown): string {
   const code =
     error &&
@@ -19,8 +22,7 @@ export function createErrorText(error: unknown): string {
       ? error.statusMessage
       : "";
   if (code === "invalid_name") return roomErrorMessage("invalid_name");
-  if (code === "rooms_unavailable") return "部屋を作れません。";
-  return "部屋を作れませんでした。";
+  return createRoomError;
 }
 
 export function formatUpdated(iso: string): string {

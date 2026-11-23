@@ -13,7 +13,7 @@ import {
   roundLabel,
   needsConfirm,
   registerModeText,
-  warningText,
+  savedPackWarning,
   type DraftBoardViewProps,
 } from "../display/draft-board-display";
 import AppIcon from "./AppIcon.vue";
@@ -111,6 +111,10 @@ function saveHtml(): void {
   );
 }
 
+function packWarning(warnings: readonly string[]): string {
+  return savedPackWarning(warnings, form.value);
+}
+
 function saveFile(filename: string, contents: string, mime: string): void {
   const blob = new Blob([contents], { type: mime });
   const url = URL.createObjectURL(blob);
@@ -149,8 +153,8 @@ function saveFile(filename: string, contents: string, mime: string): void {
               <span>編集</span>
             </button>
           </div>
-          <p v-if="pack.warnings.length > 0" class="warning">
-            <span v-for="item in pack.warnings" :key="item">{{ warningText(item) }}</span>
+          <p v-if="packWarning(pack.warnings)" class="warning">
+            {{ packWarning(pack.warnings) }}
           </p>
           <ul class="plain-list names">
             <li v-for="item in pack.cards" :key="item.cardId">{{ cardLabel(item) }}</li>
@@ -273,6 +277,12 @@ function saveFile(filename: string, contents: string, mime: string): void {
               </button>
             </li>
           </ul>
+          <p v-if="draft.mode === 'self' && you.packs.length > 0 && !editingPackId" class="muted">
+            再登録で置き換え
+          </p>
+        </div>
+        <div class="submit-block">
+          <p v-if="warning" class="warning-banner">{{ warning }}</p>
           <label v-if="confirm" class="check">
             <input
               :checked="confirmCount"
@@ -281,24 +291,20 @@ function saveFile(filename: string, contents: string, mime: string): void {
             />
             <span>{{ editor.length }} 枚で登録する</span>
           </label>
-          <p v-if="draft.mode === 'self' && you.packs.length > 0 && !editingPackId" class="muted">
-            再登録で置き換え
-          </p>
-          <p v-if="warning" class="warning-banner">{{ warning }}</p>
+          <button
+            type="submit"
+            class="btn btn-primary editor-submit"
+            :disabled="editor.length === 0 || (confirm && !confirmCount)"
+          >
+            <AppIcon name="layers" />
+            <span>{{ editingPackId ? "更新する" : "登録する" }}</span>
+          </button>
         </div>
-        <button
-          type="submit"
-          class="btn btn-primary editor-submit"
-          :disabled="editor.length === 0 || (confirm && !confirmCount)"
-        >
-          <AppIcon name="layers" />
-          <span>{{ editingPackId ? "更新する" : "登録する" }}</span>
-        </button>
       </form>
     </div>
 
     <div v-else-if="draft.step === 'pick'" class="stack">
-      <p class="chip">未着のパック {{ you.queueCount }}</p>
+      <p class="chip">ピック待ち {{ you.queueCount }}</p>
       <p v-if="you.hand.length === 0 && you.queueCount === 0" class="muted">パックはありません</p>
       <p v-else-if="you.hand.length === 0" class="muted">前の人を待っています</p>
       <ul v-else class="hand">
@@ -454,6 +460,13 @@ function saveFile(filename: string, contents: string, mime: string): void {
   box-shadow: inset 0 0 0 1px var(--accent);
 }
 
+.submit-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  align-items: flex-start;
+}
+
 .editor-submit {
   justify-self: start;
 }
@@ -538,7 +551,7 @@ function saveFile(filename: string, contents: string, mime: string): void {
     align-items: start;
   }
 
-  .editor-submit {
+  .submit-block {
     grid-column: 1 / -1;
   }
 

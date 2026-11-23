@@ -1,14 +1,11 @@
 <script setup lang="ts">
 import { ref, watch } from "vue";
-import type { CardMetaResponse } from "#shared/cards";
 import { fanContentNotice, fanContentPolicyUrl, scryfallUrl, site } from "#shared/site";
 import AppIcon from "./AppIcon.vue";
 import HelpDialog from "./HelpDialog.vue";
 
 const props = defineProps<{
   helpOpen?: boolean;
-  meta?: CardMetaResponse | null;
-  metaError?: boolean;
 }>();
 
 const help = ref(Boolean(props.helpOpen));
@@ -46,11 +43,6 @@ watch(
         · カードデータと画像は <a :href="scryfallUrl">Scryfall</a> を使っています。 ·
         <NuxtLink to="/licenses">ライセンス</NuxtLink>
       </p>
-      <p v-if="metaError" class="error-banner" role="alert">
-        <AppIcon name="alert" />
-        <span>カードデータを読み込めません。</span>
-      </p>
-      <p v-else-if="meta && meta.cardCount === 0">カードデータはまだありません。</p>
     </footer>
     <HelpDialog :open="help" @close="help = false" />
   </div>

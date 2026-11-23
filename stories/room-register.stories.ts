@@ -257,7 +257,7 @@ const textViolation = draftScene({
         matchedDeckLine(2, 1, catalog.counter),
         matchedDeckLine(3, 1, catalog.birds),
       ],
-      { warning: "確認した 15 枚と違います。" },
+      { warning: "最初のパックの枚数（15枚）と違います。" },
     ),
   },
 });

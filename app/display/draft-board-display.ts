@@ -56,29 +56,29 @@ export function needsConfirm(state: DraftFormState): boolean {
   );
 }
 
+// 画面の基準は最初のパックの枚数。ホスト方式以外は、巡で確定した枚数を使う。
+function referencePackCount(state: DraftFormState): number | null {
+  return state.you.firstPackCount ?? state.draft.confirmedCount;
+}
+
+export function countMismatchText(count: number): string {
+  return `最初のパックの枚数（${count}枚）と違います。`;
+}
+
 export function composerWarning(state: DraftFormState): string {
-  if (state.draft.confirmedCount == null || state.editor.length === 0) return "";
-  if (isFirstPack(state) && state.draft.confirmedCount == null) return "";
-  const parts: string[] = [];
-  if (!isFirstPack(state) && state.editor.length !== state.draft.confirmedCount) {
-    parts.push(`確認した ${state.draft.confirmedCount} 枚と違います。`);
-  }
-  if (
-    state.you.firstPackCount != null &&
-    !isFirstPack(state) &&
-    state.editor.length !== state.you.firstPackCount
-  ) {
-    parts.push(`最初のパックは ${state.you.firstPackCount} 枚です。`);
-  }
-  return parts.join("");
+  if (state.editor.length === 0 || isFirstPack(state)) return "";
+  const count = referencePackCount(state);
+  if (count == null || state.editor.length === count) return "";
+  return countMismatchText(count);
 }
 
 export function cardLabel(card: PhysicalCard): string {
   return card.nameJa ? `${card.nameJa}（${card.nameEn}）` : card.nameEn;
 }
 
-export function warningText(code: string): string {
-  if (code === "confirmed_count") return "枚数が違います";
-  if (code === "first_pack") return "最初のパックと違います";
-  return code;
+export function savedPackWarning(warnings: readonly string[], state: DraftFormState): string {
+  if (!warnings.some((item) => item === "confirmed_count" || item === "first_pack")) return "";
+  const count = referencePackCount(state);
+  if (count == null) return "";
+  return countMismatchText(count);
 }
