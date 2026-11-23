@@ -2,7 +2,6 @@ import type { CardSummary } from "#shared/cards";
 import type { DeckListLanguage, DeckListPreview, PoolCardArt } from "#shared/deck-list";
 import type { DraftPublicView, PhysicalCard, YourDraftView } from "#shared/draft-room";
 
-// 登録フォームの表示と、保存を送る前の判定で同じ結果にする。
 export interface DraftFormState {
   draft: DraftPublicView;
   you: YourDraftView;
@@ -16,8 +15,8 @@ export interface DraftBoardViewProps extends DraftFormState {
   results: CardSummary[];
   searching: boolean;
   searchError: string;
-  confirmCount: boolean;
   deckListText: string;
+  listOpen?: boolean;
   deckListBusy: boolean;
   deckListError: string;
   deckList: DeckListPreview | null;
@@ -44,16 +43,6 @@ export function isFirstPack(state: DraftFormState): boolean {
   const first = state.you.packs[0];
   if (!first) return true;
   return state.editingPackId === first.packId;
-}
-
-export function needsConfirm(state: DraftFormState): boolean {
-  if (state.editor.length === 0) return false;
-  if (state.draft.confirmedCount == null) return true;
-  return (
-    isFirstPack(state) &&
-    state.editingPackId === state.you.countSourcePackId &&
-    state.editor.length !== state.draft.confirmedCount
-  );
 }
 
 // 基準は最初のパックの枚数。無ければ、この巡で確定した枚数。

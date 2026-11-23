@@ -23,7 +23,6 @@ import {
   cardSearchError,
   composerWarning,
   deckListLookupError,
-  needsConfirm,
   poolArtLoadError,
 } from "../display/draft-board-display";
 import DraftBoardView from "./DraftBoardView.vue";
@@ -49,7 +48,6 @@ const searching = ref(false);
 const searchError = ref("");
 const editor = ref<PhysicalCard[]>([]);
 const editingPackId = ref<string | null>(null);
-const confirmCount = ref(false);
 const pendingSave = ref(false);
 const deckListText = ref("");
 const deckListBusy = ref(false);
@@ -74,7 +72,6 @@ watch(
     pendingSave.value = false;
     editor.value = [];
     editingPackId.value = null;
-    confirmCount.value = false;
   },
 );
 
@@ -197,12 +194,10 @@ function addCard(card: CardSummary): void {
       nameJa: card.nameJa,
     },
   ];
-  confirmCount.value = false;
 }
 
 function removeCard(cardId: string): void {
   editor.value = editor.value.filter((item) => item.cardId !== cardId);
-  confirmCount.value = false;
 }
 
 function editPack(packId: string): void {
@@ -210,7 +205,6 @@ function editPack(packId: string): void {
   if (!pack) return;
   editingPackId.value = pack.packId;
   editor.value = pack.cards.map((item) => ({ ...item }));
-  confirmCount.value = false;
   pendingSave.value = false;
 }
 
@@ -270,7 +264,6 @@ function applyDeckList(): void {
   }));
   if (cards.length === 0 || cards.length > DECK_LIST_MAX_CARDS) return;
   editor.value = cards;
-  confirmCount.value = false;
   deckList.value = null;
   matchedEntries.value = [];
 }
@@ -293,23 +286,12 @@ function ruleWarning(matchedCount: number): string {
 
 function savePack(): void {
   if (editor.value.length === 0) return;
-  if (
-    needsConfirm({
-      draft: props.draft,
-      you: props.you,
-      editor: editor.value,
-      editingPackId: editingPackId.value,
-    }) &&
-    !confirmCount.value
-  ) {
-    return;
-  }
   pendingSave.value = true;
   emit("command", {
     type: "save_pack",
     packId: editingPackId.value ?? undefined,
     cards: editor.value,
-    confirmCount: confirmCount.value,
+    confirmCount: true,
   });
 }
 </script>
@@ -325,7 +307,6 @@ function savePack(): void {
     :search-error="searchError"
     :editor="editor"
     :editing-pack-id="editingPackId"
-    :confirm-count="confirmCount"
     :deck-list-text="deckListText"
     :deck-list-busy="deckListBusy"
     :deck-list-error="deckListError"
@@ -335,7 +316,6 @@ function savePack(): void {
     :pool-art-busy="poolArtBusy"
     :pool-art-error="poolArtError"
     @update:query="query = $event"
-    @update:confirm-count="confirmCount = $event"
     @update:deck-list-text="deckListText = $event"
     @add="addCard"
     @remove="removeCard"

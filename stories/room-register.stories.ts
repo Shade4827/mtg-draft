@@ -33,7 +33,7 @@ const noHits = registerSelf(IDS.host, { query: "zzzzzz" });
 const searching = registerSelf(IDS.host, { query: "稲妻", searching: true });
 const searchError = registerSelf(IDS.host, { query: "稲妻", searchError: searchMiss });
 const confirming = registerSelf(IDS.host, { editor: editorCards });
-const confirmed = registerSelf(IDS.host, { editor: editorCards, confirmCount: true });
+const confirmed = registerSelf(IDS.host, { editor: editorCards });
 
 const waiting = draftScene({
   viewerId: IDS.host,
@@ -222,9 +222,10 @@ export const Round3 = {
   ...roomStory(joined(round3), round3),
 };
 
-const textInput = registerSelf(IDS.host, { deckListText: deckListSample });
+const textInput = registerSelf(IDS.host, { deckListText: deckListSample, listOpen: true });
 const textMatched = registerSelf(IDS.host, {
   deckListText: deckListSample,
+  listOpen: true,
   deckList: deckListView([
     matchedDeckLine(2, 1, catalog.bolt),
     matchedDeckLine(3, 2, catalog.counter),
@@ -234,6 +235,7 @@ const textMatched = registerSelf(IDS.host, {
 });
 const textPartial = registerSelf(IDS.host, {
   deckListText: "1 Lightning Bolt (2XM) 117\n1 Not a Real Card\n*F*",
+  listOpen: true,
   deckList: deckListView([
     matchedDeckLine(1, 1, catalog.bolt),
     failedDeckLine(2, "1 Not a Real Card", "カードデータにありません"),
@@ -251,6 +253,7 @@ const textViolation = draftScene({
   flags: { [IDS.host]: { registered: true } },
   form: {
     deckListText: "1 Lightning Bolt\n1 対抗呪文\n1 極楽鳥",
+    listOpen: true,
     deckList: deckListView(
       [
         matchedDeckLine(1, 1, catalog.bolt),

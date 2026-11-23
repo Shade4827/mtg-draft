@@ -11,7 +11,6 @@ import {
   cardLabel,
   composerWarning,
   roundLabel,
-  needsConfirm,
   registerModeText,
   type DraftBoardViewProps,
 } from "../display/draft-board-display";
@@ -21,7 +20,6 @@ const props = defineProps<DraftBoardViewProps>();
 
 const emit = defineEmits<{
   "update:query": [value: string];
-  "update:confirmCount": [value: boolean];
   "update:deckListText": [value: string];
   add: [card: CardSummary];
   remove: [cardId: string];
@@ -41,8 +39,17 @@ const form = computed(() => ({
 const heading = computed(() =>
   props.draft.step === "complete" ? "終了" : roundLabel(props.draft),
 );
-const confirm = computed(() => needsConfirm(form.value));
 const warning = computed(() => composerWarning(form.value));
+const listOpen = ref(props.listOpen === true);
+
+function closeList(): void {
+  listOpen.value = false;
+}
+
+function applyList(): void {
+  listOpen.value = false;
+  emit("applyDeckList");
+}
 const language = ref<DeckListLanguage>(props.poolLanguage);
 const poolGroups = computed(() => {
   const groups: {
@@ -83,10 +90,6 @@ function textValue(event: Event): string {
 
 function areaValue(event: Event): string {
   return event.target instanceof HTMLTextAreaElement ? event.target.value : "";
-}
-
-function checkedValue(event: Event): boolean {
-  return event.target instanceof HTMLInputElement ? event.target.checked : false;
 }
 
 function resultLabel(card: CardSummary): string {
@@ -193,65 +196,10 @@ function saveFile(filename: string, contents: string, mime: string): void {
             </li>
           </ul>
 
-          <label class="field">
-            <span>カードリスト</span>
-            <textarea
-              id="deck-list"
-              :value="deckListText"
-              rows="6"
-              spellcheck="false"
-              autocomplete="off"
-              placeholder="1 Lightning Bolt"
-              @input="emit('update:deckListText', areaValue($event))"
-            ></textarea>
-          </label>
-          <button
-            type="button"
-            class="btn btn-ghost"
-            :disabled="deckListBusy || deckListText.trim().length === 0"
-            @click="emit('resolveDeckList')"
-          >
+          <button type="button" class="btn btn-ghost" @click="listOpen = true">
             <AppIcon name="search" />
-            <span>{{ deckListBusy ? "読み取っています…" : "リストを読み取る" }}</span>
+            <span>カードリストを読み込む</span>
           </button>
-          <p v-if="deckListError" class="error-banner" role="alert">
-            <AppIcon name="alert" />
-            <span>{{ deckListError }}</span>
-          </p>
-          <div v-if="deckList" class="stack">
-            <p v-if="deckList.lines.length > 0" class="muted">
-              一致 {{ deckList.matchedCount }} 枚<template v-if="deckList.failureCount > 0"
-                >。読み取れない行 {{ deckList.failureCount }} 件</template
-              >。
-            </p>
-            <ul v-if="deckList.lines.length > 0" class="plain-list names">
-              <li v-for="line in deckList.lines" :key="line.key">
-                <span class="faint">{{ line.lineNumber }}行目</span>
-                <span v-if="line.status === 'failed'" class="error-line">
-                  <AppIcon name="alert" />
-                  <span>{{ line.summary }}</span>
-                </span>
-                <span v-else>{{ line.summary }}</span>
-              </li>
-            </ul>
-            <p v-if="deckList.warning" class="warning-banner">{{ deckList.warning }}</p>
-            <p v-if="deckList.violation" class="error-banner" role="alert">
-              <AppIcon name="alert" />
-              <span>{{ deckList.violation }}</span>
-            </p>
-            <p v-if="deckList.matchedCount > 0 && !deckList.violation" class="muted">
-              この {{ deckList.matchedCount }} 枚に置き換え
-            </p>
-            <button
-              type="button"
-              class="btn btn-primary"
-              :disabled="deckList.violation.length > 0 || deckList.matchedCount === 0"
-              @click="emit('applyDeckList')"
-            >
-              <AppIcon name="plus" />
-              <span>{{ deckList.matchedCount }}枚をパックに入れる</span>
-            </button>
-          </div>
         </div>
 
         <div class="editor-side stack">
@@ -275,18 +223,10 @@ function saveFile(filename: string, contents: string, mime: string): void {
         </div>
         <div class="submit-block">
           <p v-if="warning" class="warning-banner">{{ warning }}</p>
-          <label v-if="confirm" class="check">
-            <input
-              :checked="confirmCount"
-              type="checkbox"
-              @change="emit('update:confirmCount', checkedValue($event))"
-            />
-            <span>{{ editor.length }} 枚で登録する</span>
-          </label>
           <button
             type="submit"
             class="btn btn-primary editor-submit"
-            :disabled="editor.length === 0 || (confirm && !confirmCount)"
+            :disabled="editor.length === 0"
           >
             <AppIcon name="layers" />
             <span>{{ editingPackId ? "更新する" : "登録する" }}</span>
@@ -365,6 +305,83 @@ function saveFile(filename: string, contents: string, mime: string): void {
           <AppIcon name="alert" />
           <span>{{ poolArtError }}</span>
         </p>
+      </div>
+    </div>
+
+    <div v-if="listOpen" class="modal" role="presentation" @keydown.esc="closeList">
+      <button type="button" class="modal-backdrop" aria-label="閉じる" @click="closeList"></button>
+      <div
+        class="modal-card stack"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="deck-list-title"
+      >
+        <div class="modal-head">
+          <h2 id="deck-list-title">カードリスト</h2>
+          <button type="button" class="btn btn-ghost btn-small" autofocus @click="closeList">
+            <AppIcon name="close" />
+            <span>閉じる</span>
+          </button>
+        </div>
+        <label class="field">
+          <span>カードリスト</span>
+          <textarea
+            id="deck-list"
+            :value="deckListText"
+            rows="6"
+            spellcheck="false"
+            autocomplete="off"
+            placeholder="1 Lightning Bolt"
+            @input="emit('update:deckListText', areaValue($event))"
+          ></textarea>
+        </label>
+        <button
+          type="button"
+          class="btn btn-ghost"
+          :disabled="deckListBusy || deckListText.trim().length === 0"
+          @click="emit('resolveDeckList')"
+        >
+          <AppIcon name="search" />
+          <span>{{ deckListBusy ? "読み取っています…" : "リストを読み取る" }}</span>
+        </button>
+        <p v-if="deckListError" class="error-banner" role="alert">
+          <AppIcon name="alert" />
+          <span>{{ deckListError }}</span>
+        </p>
+        <div v-if="deckList" class="stack">
+          <p v-if="deckList.lines.length > 0" class="muted">
+            一致 {{ deckList.matchedCount }} 枚<template v-if="deckList.failureCount > 0"
+              >。読み取れない行 {{ deckList.failureCount }} 件</template
+            >。
+          </p>
+          <ul v-if="deckList.lines.length > 0" class="plain-list names">
+            <li v-for="line in deckList.lines" :key="line.key">
+              <span class="faint">{{ line.lineNumber }}行目</span>
+              <span v-if="line.status === 'failed'" class="error-line">
+                <AppIcon name="alert" />
+                <span>{{ line.summary }}</span>
+              </span>
+              <span v-else>{{ line.summary }}</span>
+            </li>
+          </ul>
+          <p v-if="deckList.warning" class="warning-banner">{{ deckList.warning }}</p>
+          <p v-if="deckList.violation" class="error-banner" role="alert">
+            <AppIcon name="alert" />
+            <span>{{ deckList.violation }}</span>
+          </p>
+          <p v-if="deckList.matchedCount > 0 && !deckList.violation" class="muted">
+            この {{ deckList.matchedCount }} 枚に置き換え
+          </p>
+          <button
+            type="button"
+            class="btn btn-primary"
+            :disabled="deckList.violation.length > 0 || deckList.matchedCount === 0"
+            @click="applyList"
+          >
+            <AppIcon name="plus" />
+            <span>{{ deckList.matchedCount }}枚をパックに入れる</span>
+          </button>
+        </div>
       </div>
     </div>
   </section>

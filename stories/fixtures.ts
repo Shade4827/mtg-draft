@@ -239,8 +239,8 @@ export function draftScene(input: {
       | "searchError"
       | "editor"
       | "editingPackId"
-      | "confirmCount"
       | "deckListText"
+      | "listOpen"
       | "deckListBusy"
       | "deckListError"
       | "deckList"
@@ -282,7 +282,6 @@ export function draftScene(input: {
       searchError: "",
       editor: [],
       editingPackId: null,
-      confirmCount: false,
       deckListText: "",
       deckListBusy: false,
       deckListError: "",
