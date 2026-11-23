@@ -3,15 +3,10 @@ import type { CardMetaResponse } from "#shared/cards";
 import { normalizeDisplayName } from "#shared/draft-room";
 import { loadParticipantId } from "#shared/participant-id";
 import { roomErrorMessage } from "#shared/room-connection";
-import { pageTitle, site } from "#shared/site";
 import HomeScreen from "../components/HomeScreen.vue";
 import { createErrorText } from "../display/home-screen";
 
-useHead({
-  title: pageTitle(),
-  htmlAttrs: { lang: "ja" },
-  meta: [{ name: "description", content: site.description }],
-});
+useSiteHead();
 
 const { data: meta, error: metaError } = await useFetch<CardMetaResponse>("/api/cards/meta");
 

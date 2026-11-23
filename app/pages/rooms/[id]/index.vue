@@ -15,7 +15,6 @@ import {
   type RoomConnectionState,
   type RoomPresence,
 } from "#shared/room-connection";
-import { pageTitle } from "#shared/site";
 import DraftBoard from "../../../components/DraftBoard.vue";
 import RoomScreen from "../../../components/RoomScreen.vue";
 
@@ -25,10 +24,7 @@ const rawId = computed(() => (typeof route.params.id === "string" ? route.params
 const roomId = computed(() => (isRoomId(rawId.value) ? rawId.value : ""));
 const shareUrl = computed(() => new URL(`/rooms/${roomId.value}`, requestUrl.origin).href);
 
-useHead({
-  title: pageTitle("部屋"),
-  htmlAttrs: { lang: "ja" },
-});
+useSiteHead({ title: "部屋", robots: "noindex" });
 
 const presence = ref<RoomPresence>(roomId.value ? "connecting" : "invalid");
 const room = ref<RoomConnectionState["room"]>(null);
