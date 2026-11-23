@@ -354,7 +354,7 @@ function saveFile(filename: string, contents: string, mime: string): void {
         </label>
         <button
           type="button"
-          class="btn btn-ghost"
+          class="btn btn-primary"
           :disabled="deckListBusy || deckListText.trim().length === 0"
           @click="emit('resolveDeckList')"
         >
