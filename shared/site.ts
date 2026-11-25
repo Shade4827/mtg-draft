@@ -5,10 +5,7 @@ export const site = {
   // ブラウザのテーマカラー。画面の背景色に合わせる。
   themeColor: "#0e0e10",
   locale: "ja_JP",
-  description:
-    "リアルカードでオンラインドラフトを。開けたMTGのパックを登録し、友人とピックを同期して、終了後のプールを手元に保存します。",
-  imagePath: "/og.png",
-  imageAlt: "Passring。リアルカードでオンラインドラフトを。",
+  description: "リアルカードでのオンラインドラフトを補助するツール",
 } as const;
 
 export const fanContentPolicyUrl = "https://company.wizards.com/en/legal/fancontentpolicy";
@@ -30,8 +27,6 @@ export function siteUrl(path = "/"): string {
   const normalized = path.startsWith("/") ? path : `/${path}`;
   return new URL(normalized, `${site.url}/`).href;
 }
-
-export const ogImageUrl = siteUrl(site.imagePath);
 
 export type PageRobots = "noindex";
 
