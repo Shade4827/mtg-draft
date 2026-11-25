@@ -1,7 +1,7 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { site, siteUrl, titleSeparator } from "./shared/site";
+import { ogImageUrl, site, siteUrl, titleSeparator } from "./shared/site";
 
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
@@ -22,11 +22,17 @@ export default defineNuxtConfig({
         { property: "og:description", content: site.description },
         { property: "og:type", content: "website" },
         { property: "og:site_name", content: site.name },
+        { property: "og:image", content: ogImageUrl },
+        { property: "og:image:width", content: "1200" },
+        { property: "og:image:height", content: "630" },
+        { property: "og:image:alt", content: site.name },
         { property: "og:url", content: siteUrl("/") },
         { property: "og:locale", content: site.locale },
-        { name: "twitter:card", content: "summary" },
+        { name: "twitter:card", content: "summary_large_image" },
         { name: "twitter:title", content: site.name },
         { name: "twitter:description", content: site.description },
+        { name: "twitter:image", content: ogImageUrl },
+        { name: "twitter:image:alt", content: site.name },
       ],
       link: [
         { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },

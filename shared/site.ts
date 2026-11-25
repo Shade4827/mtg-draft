@@ -28,6 +28,10 @@ export function siteUrl(path = "/"): string {
   return new URL(normalized, `${site.url}/`).href;
 }
 
+// 共有カードのロゴ。favicon と同じマークで、背景は画面と同じ黒。
+export const ogImagePath = "/og.png";
+export const ogImageUrl = siteUrl(ogImagePath);
+
 export type PageRobots = "noindex";
 
 type HeadMeta = { property: "og:url"; content: string } | { name: "robots"; content: PageRobots };

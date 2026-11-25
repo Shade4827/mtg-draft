@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { fanContentNotice, pageMeta, pageTitle, site, siteUrl } from "../shared/site";
+import { fanContentNotice, ogImageUrl, pageMeta, pageTitle, site, siteUrl } from "../shared/site";
 
 describe("site", () => {
   it("公開名にドラフト用のホストが含まれる", () => {
@@ -12,6 +12,7 @@ describe("site", () => {
     expect(pageTitle("部屋")).toBe(`部屋 | ${site.name}`);
     expect(siteUrl("/")).toBe("https://draft.shade4827.net/");
     expect(siteUrl("/licenses")).toBe("https://draft.shade4827.net/licenses");
+    expect(ogImageUrl).toBe("https://draft.shade4827.net/og.png");
     expect(pageMeta({ path: "/" })).toEqual({
       meta: [{ property: "og:url", content: "https://draft.shade4827.net/" }],
       link: [{ rel: "canonical", href: "https://draft.shade4827.net/" }],
