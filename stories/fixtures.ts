@@ -1,6 +1,7 @@
-import type { CardMetaResponse, CardSummary } from "../shared/cards";
+import type { CardDetail, CardMetaResponse, CardSummary } from "../shared/cards";
 import type { DeckListPreview, DeckListPreviewLine, PoolCardArt } from "../shared/deck-list";
 import { deckListCardLabel } from "../shared/deck-list";
+import type { OpenCardDetail } from "../app/display/card-detail";
 import {
   cardSearchError,
   poolArtLoadError,
@@ -249,6 +250,7 @@ export function draftScene(input: {
       | "poolArt"
       | "poolArtBusy"
       | "poolArtError"
+      | "cardDetail"
     >
   >;
 }): Scene {
@@ -292,6 +294,7 @@ export function draftScene(input: {
       poolArt: [],
       poolArtBusy: false,
       poolArtError: "",
+      cardDetail: null,
       ...input.form,
     },
   };
@@ -473,6 +476,67 @@ export const downloadPoolArt: PoolCardArt[] = [
 ];
 
 export const poolArtError = poolArtLoadError;
+
+const boltImage =
+  "https://cards.scryfall.io/normal/front/7/6/7673784e-db4b-43a1-8d55-1bb9fc1e284f.jpg";
+const delverFront =
+  "https://cards.scryfall.io/normal/front/6/9/6904ea20-e504-47da-95a0-08739fdde260.jpg";
+const delverBack =
+  "https://cards.scryfall.io/normal/back/6/9/6904ea20-e504-47da-95a0-08739fdde260.jpg";
+
+function openDetail(
+  cardId: string,
+  status: OpenCardDetail["status"],
+  detail: CardDetail | null,
+): OpenCardDetail {
+  return { cardId, status, detail };
+}
+
+export const boltDetailReady = openDetail(cardIds.bolt, "ready", {
+  oracleId: oracle.bolt,
+  nameEn: catalog.bolt.nameEn,
+  nameJa: catalog.bolt.nameJa,
+  typeLine: "Instant",
+  manaCost: "{R}",
+  colors: ["R"],
+  rarity: "common",
+  setCode: "clu",
+  setName: "Ravnica: Clue Edition",
+  releasedAt: "2024-02-23",
+  imageNormal: boltImage,
+  imageNormalBack: null,
+});
+
+export const boltDetailLoading = openDetail(cardIds.bolt, "loading", null);
+export const boltDetailError = openDetail(cardIds.bolt, "error", null);
+export const boltDetailMissing = openDetail(cardIds.bolt, "missing", null);
+
+export const delverDetailReady = openDetail(cardIds.fable, "ready", {
+  oracleId: oracle.fable,
+  nameEn: "Delver of Secrets // Insectile Aberration",
+  nameJa: "秘密を掘り下げる者 // 昆虫の変異体",
+  typeLine: "Creature — Human Wizard // Creature — Human Insect",
+  manaCost: "{U}",
+  colors: ["U"],
+  rarity: "common",
+  setCode: "isd",
+  setName: "Innistrad",
+  releasedAt: "2011-09-30",
+  imageNormal: delverFront,
+  imageNormalBack: delverBack,
+});
+
+export function doubleFaceHand(): PhysicalCard[] {
+  return [
+    physical(cardIds.bolt, catalog.bolt),
+    physical(cardIds.fable, {
+      ...catalog.fable,
+      nameEn: "Delver of Secrets // Insectile Aberration",
+      nameJa: "秘密を掘り下げる者 // 昆虫の変異体",
+    }),
+    physical(cardIds.counter, catalog.counter),
+  ];
+}
 
 export function hand(): PhysicalCard[] {
   return [

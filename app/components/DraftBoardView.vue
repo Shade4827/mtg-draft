@@ -7,6 +7,7 @@ import {
   trustedScryfallImageUrl,
   type DeckListLanguage,
 } from "#shared/deck-list";
+import { cardDetailModel, detailButtonLabel } from "../display/card-detail";
 import {
   cardLabel,
   composerWarning,
@@ -15,6 +16,7 @@ import {
   type DraftBoardViewProps,
 } from "../display/draft-board-display";
 import AppIcon from "./AppIcon.vue";
+import CardDetailDialog from "./CardDetailDialog.vue";
 
 const props = defineProps<DraftBoardViewProps>();
 
@@ -28,6 +30,8 @@ const emit = defineEmits<{
   save: [];
   resolveDeckList: [];
   command: [command: { type: "select_card"; cardId: string } | { type: "confirm_pick" }];
+  "open-detail": [cardId: string];
+  "close-detail": [];
 }>();
 
 const form = computed(() => ({
@@ -40,9 +44,24 @@ const heading = computed(() =>
   props.draft.step === "complete" ? "終了" : roundLabel(props.draft),
 );
 const warning = computed(() => composerWarning(form.value));
+const openHandCard = computed(() => {
+  const open = props.cardDetail;
+  if (!open) return null;
+  return props.you.hand.find((item) => item.cardId === open.cardId) ?? null;
+});
+const detailModel = computed(() => {
+  const card = openHandCard.value;
+  const open = props.cardDetail;
+  if (!card || !open) return null;
+  return cardDetailModel(card, open);
+});
 
 function closeList(): void {
   emit("update:listOpen", false);
+}
+
+function closeDetail(): void {
+  emit("close-detail");
 }
 const language = ref<DeckListLanguage>(props.poolLanguage);
 const poolGroups = computed(() => {
@@ -249,7 +268,7 @@ function saveFile(filename: string, contents: string, mime: string): void {
         <p v-if="you.hand.length === 0 && you.queueCount === 0" class="muted">パックはありません</p>
         <p v-else-if="you.hand.length === 0" class="muted">前の人を待っています</p>
         <ul v-else class="hand">
-          <li v-for="item in you.hand" :key="item.cardId">
+          <li v-for="item in you.hand" :key="item.cardId" class="hand-row">
             <button
               type="button"
               class="btn choice"
@@ -259,6 +278,17 @@ function saveFile(filename: string, contents: string, mime: string): void {
             >
               <span>{{ cardLabel(item) }}</span>
               <AppIcon v-if="item.cardId === you.selectedCardId" name="check" />
+            </button>
+            <button
+              type="button"
+              class="btn btn-ghost detail-btn"
+              :aria-label="detailButtonLabel(item)"
+              :aria-expanded="cardDetail?.cardId === item.cardId"
+              aria-haspopup="dialog"
+              :aria-controls="cardDetail?.cardId === item.cardId ? 'card-detail' : undefined"
+              @click="emit('open-detail', item.cardId)"
+            >
+              <AppIcon name="eye" />
             </button>
           </li>
         </ul>
@@ -324,6 +354,8 @@ function saveFile(filename: string, contents: string, mime: string): void {
         </p>
       </div>
     </section>
+
+    <CardDetailDialog v-if="detailModel" :model="detailModel" @close="closeDetail" />
 
     <div v-if="listOpen" class="modal" role="presentation" @keydown.esc="closeList">
       <button type="button" class="modal-backdrop" aria-label="閉じる" @click="closeList"></button>
@@ -471,6 +503,24 @@ function saveFile(filename: string, contents: string, mime: string): void {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.hand-row {
+  display: flex;
+  align-items: stretch;
+  gap: 0.4rem;
+}
+
+.hand-row .choice {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+}
+
+.detail-btn {
+  flex: none;
+  width: 2.75rem;
+  padding-inline: 0;
 }
 
 .choice {

@@ -2,6 +2,12 @@ import type { Meta } from "@storybook/vue3-vite";
 import RoomScreen from "../app/components/RoomScreen.vue";
 import {
   IDS,
+  boltDetailError,
+  boltDetailLoading,
+  boltDetailMissing,
+  boltDetailReady,
+  delverDetailReady,
+  doubleFaceHand,
   downloadPool,
   downloadPoolArt,
   draftScene,
@@ -101,4 +107,65 @@ export const Round2 = { name: "2巡目のピック（時計回り）", ...roomSt
 export const Complete = {
   name: "ドラフト終了後のプール",
   ...roomStory(joined(done), done),
+};
+
+const detailBase = {
+  viewerId: IDS.host,
+  round: 1,
+  step: "pick" as const,
+  mode: "self" as const,
+  confirmedCount: 15,
+  registeredPackCount: 0,
+  flags: { [IDS.host]: { picking: true as const } },
+};
+
+const singleDetail = draftScene({
+  ...detailBase,
+  you: { hand: cards, queueCount: 1 },
+  form: { cardDetail: boltDetailReady },
+});
+
+const doubleDetail = draftScene({
+  ...detailBase,
+  you: { hand: doubleFaceHand(), queueCount: 1 },
+  form: { cardDetail: delverDetailReady },
+});
+
+const loadingDetail = draftScene({
+  ...detailBase,
+  you: { hand: cards, queueCount: 1 },
+  form: { cardDetail: boltDetailLoading },
+});
+
+const failedDetail = draftScene({
+  ...detailBase,
+  you: { hand: cards, queueCount: 1 },
+  form: { cardDetail: boltDetailError },
+});
+
+const missingDetail = draftScene({
+  ...detailBase,
+  you: { hand: cards, queueCount: 1 },
+  form: { cardDetail: boltDetailMissing },
+});
+
+export const DetailSingle = {
+  name: "カード詳細（片面）",
+  ...roomStory(joined(singleDetail), singleDetail),
+};
+export const DetailDouble = {
+  name: "カード詳細（両面）",
+  ...roomStory(joined(doubleDetail), doubleDetail),
+};
+export const DetailLoading = {
+  name: "カード詳細（読み込み中）",
+  ...roomStory(joined(loadingDetail), loadingDetail),
+};
+export const DetailError = {
+  name: "カード詳細（取得失敗）",
+  ...roomStory(joined(failedDetail), failedDetail),
+};
+export const DetailMissing = {
+  name: "カード詳細（データなし）",
+  ...roomStory(joined(missingDetail), missingDetail),
 };

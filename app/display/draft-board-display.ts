@@ -6,6 +6,7 @@ import type {
   PoolCardArt,
 } from "#shared/deck-list";
 import type { DraftPublicView, PhysicalCard, YourDraftView } from "#shared/draft-room";
+import type { OpenCardDetail } from "./card-detail";
 
 export interface DraftFormState {
   draft: DraftPublicView;
@@ -30,6 +31,7 @@ export interface DraftBoardViewProps extends DraftFormState {
   poolArt: PoolCardArt[];
   poolArtBusy: boolean;
   poolArtError: string;
+  cardDetail: OpenCardDetail | null;
 }
 
 export const cardSearchError = "カードを検索できません。";
@@ -67,6 +69,6 @@ export function composerWarning(state: DraftFormState): string {
   return countMismatchText(count);
 }
 
-export function cardLabel(card: PhysicalCard): string {
+export function cardLabel(card: { nameEn: string; nameJa: string | null }): string {
   return card.nameJa ? `${card.nameJa}（${card.nameEn}）` : card.nameEn;
 }
