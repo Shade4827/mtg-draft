@@ -1,2 +1,5 @@
 User-Agent: *
-Disallow:
+Allow: /
+
+# 部屋のURLは各ページの meta robots で noindex にする。
+# ここで Disallow すると、クローラが noindex を読めず、招待リンクの共有カードも取れないことがある。

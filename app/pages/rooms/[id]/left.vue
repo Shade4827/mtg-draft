@@ -2,17 +2,13 @@
 import { isRoomId, normalizeDisplayName } from "#shared/draft-room";
 import { loadDisplayName, saveDisplayName, saveRejoinName } from "#shared/display-name";
 import { roomErrorMessage } from "#shared/room-connection";
-import { pageTitle } from "#shared/site";
 import RejoinScreen from "../../../components/RejoinScreen.vue";
 
 const route = useRoute();
 const rawId = computed(() => (typeof route.params.id === "string" ? route.params.id : ""));
 const roomId = computed(() => (isRoomId(rawId.value) ? rawId.value : ""));
 
-useHead({
-  title: pageTitle("退室"),
-  htmlAttrs: { lang: "ja" },
-});
+useSiteHead({ title: "退室", robots: "noindex" });
 
 const displayName = ref("");
 const error = ref("");
