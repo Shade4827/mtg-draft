@@ -57,8 +57,20 @@ const RARITY_NAMES: Record<string, string> = {
   uncommon: "アンコモン",
   rare: "レア",
   mythic: "神話レア",
-  special: "特別",
-  bonus: "ボーナス",
+};
+
+// 英語の type_line からカードタイプだけを取り、面ごとに日本語にする。
+const CARD_TYPE_NAMES: Record<string, string> = {
+  creature: "クリーチャー",
+  instant: "インスタント",
+  sorcery: "ソーサリー",
+  tribal: "同族",
+  kindred: "同族",
+  enchantment: "エンチャント",
+  planeswalker: "プレインズウォーカー",
+  battle: "バトル",
+  artifact: "アーティファクト",
+  land: "土地",
 };
 
 export function detailButtonLabel(card: { nameEn: string; nameJa: string | null }): string {
@@ -138,17 +150,17 @@ function detailFaces(title: string, detail: CardDetail): CardDetailFace[] {
   const back = readableCardImageUrl(detail.imageNormalBack);
   const faces: CardDetailFace[] = [];
   if (front) {
-    faces.push({ key: "front", src: front, alt: title, label: back ? "表面" : "" });
+    faces.push({ key: "front", src: front, alt: title, label: back ? "第1面" : "" });
   }
   if (back) {
-    faces.push({ key: "back", src: back, alt: `${title}（裏面）`, label: "裏面" });
+    faces.push({ key: "back", src: back, alt: `${title}（第2面）`, label: "第2面" });
   }
   return faces;
 }
 
 function detailFields(detail: CardDetail): CardDetailField[] {
   const fields: CardDetailField[] = [];
-  const typeLine = detail.typeLine.trim();
+  const typeLine = typeLabel(detail.typeLine);
   if (typeLine) fields.push({ label: "タイプ", value: typeLine });
 
   const manaCost = detail.manaCost?.trim() ?? "";
@@ -158,9 +170,6 @@ function detailFields(detail: CardDetail): CardDetailField[] {
 
   const rarity = rarityLabel(detail.rarity);
   if (rarity) fields.push({ label: "レアリティ", value: rarity });
-
-  const set = setLabel(detail.setName, detail.setCode);
-  if (set) fields.push({ label: "セット", value: set });
   return fields;
 }
 
@@ -170,14 +179,23 @@ function colorLabel(colors: readonly string[]): string {
 }
 
 function rarityLabel(rarity: string): string {
-  const value = rarity.trim();
-  if (!value) return "";
-  return RARITY_NAMES[value.toLowerCase()] ?? value;
+  return RARITY_NAMES[rarity.trim().toLowerCase()] ?? "";
 }
 
-function setLabel(setName: string, setCode: string): string {
-  const name = setName.trim();
-  const code = setCode.trim().toUpperCase();
-  if (name && code) return `${name}（${code}）`;
-  return name || code;
+function typeLabel(typeLine: string): string {
+  const faces = typeLine
+    .split(/\s*\/\/\s*/)
+    .map(faceTypeLabel)
+    .filter((face) => face.length > 0);
+  return faces.join(" // ");
+}
+
+function faceTypeLabel(face: string): string {
+  const head = face.split(/\s+[—–]\s+|\s+-\s+/)[0] ?? "";
+  const names: string[] = [];
+  for (const word of head.split(/\s+/)) {
+    const mapped = CARD_TYPE_NAMES[word.toLowerCase()];
+    if (mapped) names.push(mapped);
+  }
+  return names.join("・");
 }

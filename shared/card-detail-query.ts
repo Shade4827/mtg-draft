@@ -14,8 +14,6 @@ const DETAIL_COLUMNS = `
   c.mana_cost,
   c.colors,
   c.rarity,
-  c.set_code,
-  c.set_name,
   c.released_at,
   c.image_normal,
   c.image_normal_back

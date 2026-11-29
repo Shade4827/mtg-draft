@@ -45,8 +45,6 @@ export interface CardDetail {
   manaCost: string | null;
   colors: string[];
   rarity: string;
-  setCode: string;
-  setName: string;
   releasedAt: string;
   imageNormal: string | null;
   imageNormalBack: string | null;

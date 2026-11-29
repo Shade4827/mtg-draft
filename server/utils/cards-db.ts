@@ -83,8 +83,6 @@ export interface CardDetailRow {
   mana_cost: unknown;
   colors: unknown;
   rarity: unknown;
-  set_code: unknown;
-  set_name: unknown;
   released_at: unknown;
   image_normal: unknown;
   image_normal_back: unknown;
@@ -99,8 +97,6 @@ export function mapCardDetail(row: CardDetailRow): CardDetail {
     manaCost: textOrNull(row.mana_cost),
     colors: parseColors(row.colors),
     rarity: textOrNull(row.rarity) ?? "",
-    setCode: textOrNull(row.set_code) ?? "",
-    setName: textOrNull(row.set_name) ?? "",
     releasedAt: textOrNull(row.released_at) ?? "",
     imageNormal: textOrNull(row.image_normal),
     imageNormalBack: textOrNull(row.image_normal_back),

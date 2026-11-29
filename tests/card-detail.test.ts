@@ -59,6 +59,8 @@ describe("card detail query", () => {
     const ids = detailOracleIds([bolt, bolt, delver]);
     const query = cardDetailQuery("b", ids ?? []);
     expect(query.sql.includes("image_small")).toBe(false);
+    expect(query.sql.toLowerCase().includes("set_code")).toBe(false);
+    expect(query.sql.toLowerCase().includes("set_name")).toBe(false);
     expect(query.sql.includes(bolt)).toBe(false);
     expect(query.params).toEqual([bolt, delver]);
     const rows = db.prepare(query.sql).all(...query.params) as Array<Record<string, unknown>>;
@@ -69,8 +71,6 @@ describe("card detail query", () => {
       type_line: "Instant",
       mana_cost: "{R}",
       rarity: "uncommon",
-      set_code: "clu",
-      set_name: "Ravnica: Clue Edition",
       image_normal: "https://cards.scryfall.io/normal/clu.jpg",
       image_normal_back: null,
     });
@@ -143,21 +143,39 @@ describe("card detail view", () => {
       { key: "front", src: normal, alt: "稲妻（Lightning Bolt）", label: "" },
     ]);
     expect(model.fields).toEqual([
-      { label: "タイプ", value: "Instant" },
+      { label: "タイプ", value: "インスタント" },
       { label: "マナコスト", value: "{R}" },
       { label: "色", value: "赤" },
       { label: "レアリティ", value: "コモン" },
-      { label: "セット", value: "Ravnica: Clue Edition（CLU）" },
     ]);
+    expect(model.fields.some((field) => field.label === "セット")).toBe(false);
     const small = cardDetailModel(card, {
       status: "ready",
       detail: { ...sample(), imageNormal: "https://cards.scryfall.io/small/front/a/b/card.jpg" },
     });
     expect(small.faces).toEqual([]);
-    expect(small.fields[0]?.value).toBe("Instant");
+    expect(small.fields[0]?.value).toBe("インスタント");
   });
 
-  it("両面は裏面も出し、マナが無いカードは無色と未知のレアリティを崩さない", () => {
+  it("カードタイプだけを面ごとに日本語にし、4種以外のレアリティは出さない", () => {
+    expect(typeOf("Legendary Creature — Elf Rogue")).toBe("クリーチャー");
+    expect(typeOf("Basic Snow Land — Island")).toBe("土地");
+    expect(typeOf("Artifact Creature — Thopter")).toBe("アーティファクト・クリーチャー");
+    expect(typeOf("Tribal Instant — Eldrazi")).toBe("同族・インスタント");
+    expect(typeOf("Kindred Sorcery — Elemental")).toBe("同族・ソーサリー");
+    expect(typeOf("Enchantment — Aura")).toBe("エンチャント");
+    expect(typeOf("Legendary Planeswalker — Jace")).toBe("プレインズウォーカー");
+    expect(typeOf("Battle — Siege")).toBe("バトル");
+    expect(typeOf("Sorcery")).toBe("ソーサリー");
+    expect(typeOf("Creature — Human Wizard // Creature — Human Insect")).toBe(
+      "クリーチャー // クリーチャー",
+    );
+    expect(typeOf("Legendary Artifact Creature — Robot // Legendary Artifact — Vehicle")).toBe(
+      "アーティファクト・クリーチャー // アーティファクト",
+    );
+    expect(typeOf("Plane — Zendikar")).toBeUndefined();
+    expect(typeOf("Legendary")).toBeUndefined();
+
     const model = cardDetailModel(
       {
         nameEn: "Delver of Secrets // Insectile Aberration",
@@ -177,12 +195,20 @@ describe("card detail view", () => {
         },
       },
     );
-    expect(model.faces.map((face) => face.label)).toEqual(["表面", "裏面"]);
-    expect(model.faces[1]?.alt).toContain("（裏面）");
+    expect(model.faces.map((face) => face.label)).toEqual(["第1面", "第2面"]);
+    expect(model.faces[1]?.alt).toContain("（第2面）");
     expect(model.faces[1]?.src).toBe(back);
     expect(model.fields.find((field) => field.label === "マナコスト")).toBeUndefined();
+    expect(model.fields.find((field) => field.label === "レアリティ")).toBeUndefined();
+    expect(model.fields.find((field) => field.label === "セット")).toBeUndefined();
+    expect(model.fields).toContainEqual({ label: "タイプ", value: "クリーチャー // クリーチャー" });
     expect(model.fields).toContainEqual({ label: "色", value: "無色" });
-    expect(model.fields).toContainEqual({ label: "レアリティ", value: "masterpiece" });
+    expect(typeOf("Instant", "uncommon")).toBe("インスタント");
+    expect(rarityOf("uncommon")).toBe("アンコモン");
+    expect(rarityOf("rare")).toBe("レア");
+    expect(rarityOf("mythic")).toBe("神話レア");
+    expect(rarityOf("special")).toBeUndefined();
+    expect(rarityOf("bonus")).toBeUndefined();
   });
 
   it("開いたカードを先に、未取得の手札だけをまとめて頼む", () => {
@@ -212,12 +238,26 @@ function sample(): CardDetail {
     manaCost: "{R}",
     colors: ["R"],
     rarity: "common",
-    setCode: "clu",
-    setName: "Ravnica: Clue Edition",
     releasedAt: "2024-02-23",
     imageNormal: normal,
     imageNormalBack: null,
   };
+}
+
+function typeOf(typeLine: string, rarity = "common"): string | undefined {
+  return fieldValue(typeLine, rarity, "タイプ");
+}
+
+function rarityOf(rarity: string): string | undefined {
+  return fieldValue("Instant", rarity, "レアリティ");
+}
+
+function fieldValue(typeLine: string, rarity: string, label: string): string | undefined {
+  const model = cardDetailModel(
+    { nameEn: "Lightning Bolt", nameJa: "稲妻" },
+    { status: "ready", detail: { ...sample(), typeLine, rarity } },
+  );
+  return model.fields.find((field) => field.label === label)?.value;
 }
 
 function idAt(index: number): string {
