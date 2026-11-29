@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vite-plus/test";
 import { cardMatchesDeckName } from "../shared/deck-list";
-import { deckListExactQueries, deckListFoldQueries } from "../shared/deck-list-query";
+import { deckListQueries } from "../shared/deck-list-query";
 import { poolArtQueries } from "../shared/pool-art-query";
 import { mergeCards, type ScryfallPrinting } from "../shared/merge-cards";
 import type { SqlQuery } from "../shared/card-query";
@@ -14,6 +14,7 @@ const fixture = JSON.parse(
 describe("deck list lookup", () => {
   const db = new DatabaseSync(":memory:");
   db.exec(readFileSync(new URL("../migrations/0001_cards.sql", import.meta.url), "utf8"));
+  db.exec(readFileSync(new URL("../migrations/0002_oracle_id_index.sql", import.meta.url), "utf8"));
   const insert = db.prepare(`INSERT INTO cards_b (
       id, oracle_id, name_en, name_ja, type_line, mana_cost, colors, rarity,
       set_code, set_name, released_at, image_small, image_normal, image_small_back, image_normal_back,
@@ -62,10 +63,39 @@ describe("deck list lookup", () => {
     expect(namesOf(db, ["島"])).toEqual([]);
   });
 
-  it("カード名を SQL 本文に埋め込まない", () => {
-    const [query] = deckListExactQueries("b", ["Lightning Bolt"]);
-    expect(query?.sql.includes("Lightning")).toBe(false);
-    expect(query?.params).toContain("Lightning Bolt");
+  it("カード名を SQL 本文に埋め込まず、表全体は読まない", () => {
+    const queries = deckListQueries("b", [
+      "Lightning Bolt",
+      "Insectile Aberration",
+      "昆虫の変異体",
+    ]);
+    expect(queries.length).toBeGreaterThan(0);
+    for (const query of queries) {
+      expect(query.sql.includes("Lightning")).toBe(false);
+      expect(query.sql.includes("ESCAPE")).toBe(false);
+      expect(query.sql.includes("name_en LIKE")).toBe(false);
+      expect(query.sql.toLowerCase().includes("% //")).toBe(false);
+      const plan = explain(db, query);
+      expect(plan.some((detail) => /:L\d/.test(detail))).toBe(true);
+      expect(plan.some((detail) => /SCAN (?:cards_[ab]|c)\b/.test(detail))).toBe(false);
+      for (const detail of plan) {
+        if (!detail.includes("VIRTUAL TABLE INDEX")) continue;
+        expect(detail).toMatch(/:L\d/);
+      }
+    }
+    expect(queries[0]?.params).toContain("%lightning bolt%");
+    expect(namesOf(db, ["Insectile Aberration"])).toEqual([
+      "Delver of Secrets // Insectile Aberration",
+    ]);
+  });
+
+  it("プール画像は oracle_id の索引を使う", () => {
+    const bolt = "11111111-1111-4111-8111-000000000001";
+    const delver = "11111111-1111-4111-8111-000000000005";
+    const [query] = poolArtQueries("b", [bolt, delver]);
+    const plan = explain(db, query ?? { sql: "", params: [] });
+    expect(plan.some((detail) => detail.includes("USING INDEX cards_b_oracle_id"))).toBe(true);
+    expect(plan.some((detail) => /SCAN (?:cards_[ab]|c)\b/.test(detail))).toBe(false);
   });
 
   it("oracle_id の画像だけを返し、セット略号は読まない", () => {
@@ -95,7 +125,7 @@ describe("deck list lookup", () => {
 
 function namesOf(db: DatabaseSync, names: string[]): string[] {
   const rows = new Map<string, { nameEn: string; nameJa: string | null }>();
-  for (const query of [...deckListExactQueries("b", names), ...deckListFoldQueries("b", names)]) {
+  for (const query of deckListQueries("b", names)) {
     for (const row of run(db, query)) {
       rows.set(row.oracle_id, { nameEn: row.name_en, nameJa: row.name_ja });
     }
@@ -104,6 +134,13 @@ function namesOf(db: DatabaseSync, names: string[]): string[] {
     .filter((row) => names.some((name) => cardMatchesDeckName(row, name)))
     .map((row) => row.nameEn)
     .sort();
+}
+
+function explain(db: DatabaseSync, query: SqlQuery): string[] {
+  const rows = db.prepare(`EXPLAIN QUERY PLAN ${query.sql}`).all(...query.params) as Array<{
+    detail: string;
+  }>;
+  return rows.map((row) => row.detail);
 }
 
 function run(

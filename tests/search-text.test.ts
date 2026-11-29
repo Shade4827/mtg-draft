@@ -62,9 +62,8 @@ describe("likePatternForQuery", () => {
     );
   });
 
-  it("% と _ をエスケープする", () => {
-    const pattern = likePatternForQuery("100%_");
-    expect(pattern).toContain("\\%");
-    expect(pattern).toContain("\\_");
+  it("% と _ と \\ はパターンに残さない", () => {
+    expect(likePatternForQuery("100%_\\x")).toBe("%100x%");
+    expect(likePatternForQuery("%_%")).toBeNull();
   });
 });

@@ -55,6 +55,19 @@ describe("cardSearchQuery", () => {
 
     const face = search(db, "Insectile");
     expect(face.map((row) => row.oracle_id)).toEqual(["11111111-1111-4111-8111-000000000005"]);
+
+    const normalized = normalizeForSearch("Insectile");
+    const pattern = likePatternForQuery(normalized);
+    const query = cardSearchQuery("b", pattern ?? "", normalized, 30);
+    const where = query.sql.split("ORDER BY")[0] ?? "";
+    expect(where.includes("ESCAPE")).toBe(false);
+    const plan = (
+      db.prepare(`EXPLAIN QUERY PLAN ${query.sql}`).all(...query.params) as Array<{
+        detail: string;
+      }>
+    ).map((row) => row.detail);
+    expect(plan.some((detail) => /:L\d/.test(detail))).toBe(true);
+    expect(plan.some((detail) => /SCAN (?:cards_[ab]|c)\b/.test(detail))).toBe(false);
   });
 });
 

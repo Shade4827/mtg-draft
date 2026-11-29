@@ -9,7 +9,8 @@ import { fanContentNotice, fanContentPolicyUrl, scryfallUrl } from "./site";
 export const DECK_LIST_MAX_LINES = 400;
 export const DECK_LIST_MAX_COPIES = 99;
 export const DECK_LIST_MAX_CARDS = 500;
-export const DECK_LIST_MAX_LOOKUP = 400;
+// 照合するカード名の種類。ドラフトのプールとデッキに足りる数で、重複は数えない。
+export const DECK_LIST_MAX_LOOKUP = 80;
 
 export type DeckListLanguage = "ja" | "en";
 
@@ -194,16 +195,20 @@ export function cardMatchesDeckName(
   return deckListNames(card).some((name) => normalizeForSearch(name) === normalized);
 }
 
-export function deckListLookupNames(entries: readonly ParsedDeckEntry[]): string[] {
+export function dedupeDeckNames(names: readonly string[]): string[] {
   const seen = new Set<string>();
-  const names: string[] = [];
-  for (const entry of entries) {
-    const key = normalizeForSearch(entry.name);
+  const unique: string[] = [];
+  for (const name of names) {
+    const key = normalizeForSearch(name);
     if (!key || seen.has(key)) continue;
     seen.add(key);
-    names.push(entry.name);
+    unique.push(name);
   }
-  return names;
+  return unique;
+}
+
+export function deckListLookupNames(entries: readonly ParsedDeckEntry[]): string[] {
+  return dedupeDeckNames(entries.map((entry) => entry.name));
 }
 
 export function emptyResolvedDeckList(): ResolvedDeckList {
@@ -275,8 +280,11 @@ export function deckListPreview(input: {
   resolved: ResolvedDeckList;
   warning: string;
 }): DeckListPreview {
+  const tooManyNames =
+    !input.parsed.tooLong &&
+    deckListLookupNames(input.parsed.entries).length > DECK_LIST_MAX_LOOKUP;
   const lines: DeckListPreviewLine[] = [];
-  if (!input.parsed.tooLong) {
+  if (!input.parsed.tooLong && !tooManyNames) {
     for (const failed of input.parsed.failed) {
       lines.push(failedLine(failed.lineNumber, failed.raw, failed.reason));
     }
@@ -294,10 +302,11 @@ export function deckListPreview(input: {
     lines.sort((left, right) => left.lineNumber - right.lineNumber);
   }
 
-  const matchedCount = input.parsed.tooLong ? 0 : input.resolved.matchedCount;
+  const matchedCount = input.parsed.tooLong || tooManyNames ? 0 : input.resolved.matchedCount;
   const hasCardLines = input.parsed.entries.length > 0 || input.parsed.failed.length > 0;
   const violation = violationMessage({
     tooLong: input.parsed.tooLong,
+    tooManyNames,
     hasCardLines,
     matchedCount,
   });
@@ -620,10 +629,14 @@ function failedLine(
 
 function violationMessage(input: {
   tooLong: boolean;
+  tooManyNames: boolean;
   hasCardLines: boolean;
   matchedCount: number;
 }): string {
   if (input.tooLong) return `一覧が長すぎます。${DECK_LIST_MAX_LINES}行までにしてください。`;
+  if (input.tooManyNames) {
+    return `一度に読み取れるカード名は${DECK_LIST_MAX_LOOKUP}種類までです。`;
+  }
   if (!input.hasCardLines) return "カードの行がありません。";
   if (input.matchedCount === 0) return "一致したカードがないため、パックに入れられません。";
   if (input.matchedCount > DECK_LIST_MAX_CARDS) {

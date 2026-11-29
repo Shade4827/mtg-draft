@@ -69,7 +69,9 @@ export function escapeLike(value: string): string {
 }
 
 export function likePatternForQuery(normalizedQuery: string): string | null {
-  const compact = normalizedQuery.trim();
+  // FTS5 trigram は ESCAPE 付きの LIKE に索引を使わない。
+  // % _ \ はワイルドカードになるので、パターンから除く。
+  const compact = normalizedQuery.trim().replace(/[\\%_]/g, "");
   const chars = codePoints(compact);
   if (chars.length < 2) return null;
 

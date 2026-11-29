@@ -236,7 +236,8 @@ async function resolveList(): Promise<void> {
   lookupAbort = undefined;
   deckListError.value = "";
   const parsed = parseDeckList(deckListText.value);
-  if (parsed.tooLong || parsed.entries.length === 0) {
+  const names = deckListLookupNames(parsed.entries);
+  if (parsed.tooLong || parsed.entries.length === 0 || names.length > DECK_LIST_MAX_LOOKUP) {
     deckListBusy.value = false;
     deckList.value = deckListPreview({
       parsed,
@@ -252,7 +253,7 @@ async function resolveList(): Promise<void> {
   try {
     const response = await $fetch<DeckListLookupResponse>("/api/cards/deck-list", {
       method: "POST",
-      body: { names: deckListLookupNames(parsed.entries) },
+      body: { names },
       signal: currentAbort.signal,
     });
     if (current !== lookupSeq) return;

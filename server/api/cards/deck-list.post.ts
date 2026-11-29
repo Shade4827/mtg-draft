@@ -1,8 +1,13 @@
 import type { H3Event } from "h3";
 import type { DeckListLookupResponse } from "#shared/cards";
 import { parseSlot } from "#shared/card-slots";
-import { DECK_LIST_MAX_LOOKUP, cardMatchesDeckName } from "#shared/deck-list";
-import { deckListExactQueries, deckListFoldQueries } from "#shared/deck-list-query";
+import {
+  DECK_LIST_MAX_LINES,
+  DECK_LIST_MAX_LOOKUP,
+  cardMatchesDeckName,
+  dedupeDeckNames,
+} from "#shared/deck-list";
+import { deckListQueries } from "#shared/deck-list-query";
 import { MAX_CARD_NAME_LENGTH } from "#shared/draft-progress";
 import { mapCardRow, useCardDb, type CardRow } from "../../utils/cards-db";
 
@@ -24,10 +29,7 @@ export default defineEventHandler(async (event): Promise<DeckListLookupResponse>
 
     const slot = parseSlot(meta.active_slot);
     const found = new Map<string, ReturnType<typeof mapCardRow>>();
-    for (const query of deckListExactQueries(slot, names)) {
-      await collect(db, query.sql, query.params, found);
-    }
-    for (const query of deckListFoldQueries(slot, names)) {
+    for (const query of deckListQueries(slot, names)) {
       await collect(db, query.sql, query.params, found);
     }
 
@@ -47,7 +49,7 @@ async function readNames(event: H3Event): Promise<string[] | null> {
   const body = await readBody(event);
   if (!body || typeof body !== "object") return null;
   const names = (body as { names?: unknown }).names;
-  if (!Array.isArray(names) || names.length === 0 || names.length > DECK_LIST_MAX_LOOKUP) {
+  if (!Array.isArray(names) || names.length === 0 || names.length > DECK_LIST_MAX_LINES) {
     return null;
   }
 
@@ -58,7 +60,9 @@ async function readNames(event: H3Event): Promise<string[] | null> {
     if (!trimmed || codePointLength(trimmed) > MAX_CARD_NAME_LENGTH) return null;
     cleaned.push(trimmed);
   }
-  return cleaned;
+  const unique = dedupeDeckNames(cleaned);
+  if (unique.length === 0 || unique.length > DECK_LIST_MAX_LOOKUP) return null;
+  return unique;
 }
 
 async function collect(
