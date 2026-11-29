@@ -3,6 +3,7 @@ import { fanContentNotice } from "../shared/site";
 import {
   DECK_LIST_MAX_CARDS,
   DECK_LIST_MAX_LINES,
+  DECK_LIST_MAX_LOOKUP,
   cardMatchesDeckName,
   deckListLookupNames,
   deckListPreview,
@@ -232,6 +233,25 @@ describe("resolveDeckList", () => {
   it("照合に渡す名前は正規化して重複を除く", () => {
     const parsed = parseDeckList("Lightning Bolt\nLIGHTNING BOLT\n稲妻");
     expect(deckListLookupNames(parsed.entries)).toEqual(["Lightning Bolt", "稲妻"]);
+    const copies = parseDeckList("Lightning Bolt\n".repeat(DECK_LIST_MAX_LOOKUP + 5));
+    expect(deckListLookupNames(copies.entries)).toEqual(["Lightning Bolt"]);
+  });
+
+  it("種類が上限を超えると照合できない", () => {
+    const lines = Array.from({ length: DECK_LIST_MAX_LOOKUP + 1 }, (_, index) => `Card ${index}`);
+    const parsed = parseDeckList(lines.join("\n"));
+    expect(deckListLookupNames(parsed.entries)).toHaveLength(DECK_LIST_MAX_LOOKUP + 1);
+    const preview = deckListPreview({
+      parsed,
+      resolved: emptyResolvedDeckList(),
+      warning: "ignored",
+    });
+    expect(preview.violation).toBe(
+      `一度に読み取れるカード名は${DECK_LIST_MAX_LOOKUP}種類までです。`,
+    );
+    expect(preview.warning).toBe("");
+    expect(preview.matchedCount).toBe(0);
+    expect(preview.lines).toEqual([]);
   });
 });
 

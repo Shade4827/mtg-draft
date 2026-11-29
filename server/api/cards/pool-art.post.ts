@@ -1,7 +1,12 @@
 import type { H3Event } from "h3";
 import type { PoolArtResponse } from "#shared/cards";
 import { parseSlot } from "#shared/card-slots";
-import { DECK_LIST_MAX_LOOKUP, isPoolOracleId, type PoolCardArt } from "#shared/deck-list";
+import {
+  DECK_LIST_MAX_LINES,
+  DECK_LIST_MAX_LOOKUP,
+  isPoolOracleId,
+  type PoolCardArt,
+} from "#shared/deck-list";
 import { poolArtQueries } from "#shared/pool-art-query";
 import { textOrNull, useCardDb } from "../../utils/cards-db";
 
@@ -54,7 +59,7 @@ async function readOracleIds(event: H3Event): Promise<string[] | null> {
   if (
     !Array.isArray(oracleIds) ||
     oracleIds.length === 0 ||
-    oracleIds.length > DECK_LIST_MAX_LOOKUP
+    oracleIds.length > DECK_LIST_MAX_LINES
   ) {
     return null;
   }
@@ -67,7 +72,8 @@ async function readOracleIds(event: H3Event): Promise<string[] | null> {
     seen.add(id);
     ids.push(id);
   }
-  return ids.length > 0 ? ids : null;
+  if (ids.length === 0 || ids.length > DECK_LIST_MAX_LOOKUP) return null;
+  return ids;
 }
 
 function mapArt(row: ArtRow): PoolCardArt {

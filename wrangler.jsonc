@@ -30,6 +30,28 @@
       "migrations_dir": "migrations",
     },
   ],
+  // 回数制限。追加料金はなく、Workers のリクエストとして数える。
+  // namespace_id はアカウント内で一意の正の整数。期間は 10 か 60 秒。
+  // 回数はロケーションごとの概算。部屋の作成だけ別の、より小さい枠。
+  // プレビューは本番のバインディングを継承しない。
+  "ratelimits": [
+    {
+      "name": "API_RATE_LIMIT",
+      "namespace_id": "51001",
+      "simple": {
+        "limit": 240,
+        "period": 60,
+      },
+    },
+    {
+      "name": "ROOM_RATE_LIMIT",
+      "namespace_id": "51002",
+      "simple": {
+        "limit": 4,
+        "period": 60,
+      },
+    },
+  ],
   // ルーム 1 つが DraftRoom（SQLite Durable Object）1 つ。
   // クラスと migrations はトップレベル。プレビューはバインディングを継承しないので
   // previews.durable_objects.bindings にも同じ名前を書く。
@@ -55,7 +77,7 @@
   // - Durable Objects を env から読むなら previews.durable_objects.bindings。
   //   クラスと migrations はトップレベルのまま。ctx.exports だけなら
   //   previews に durable_objects を足さず、プレビューごとに名前空間が分かれる。
-  // - vars、KV、D1、R2 などは継承されない。プレビュー用の資源を previews に足す。
+  // - vars、KV、D1、R2、レート制限などは継承されない。プレビュー用の資源を previews に足す。
   // D1 は継承されないので、同じ database_id をここに書く。
   "previews": {
     "durable_objects": {
@@ -71,6 +93,24 @@
         "binding": "DB",
         "database_name": "mtg-draft",
         "database_id": "bf493649-f439-473d-9567-aabca7023477",
+      },
+    ],
+    "ratelimits": [
+      {
+        "name": "API_RATE_LIMIT",
+        "namespace_id": "51001",
+        "simple": {
+          "limit": 240,
+          "period": 60,
+        },
+      },
+      {
+        "name": "ROOM_RATE_LIMIT",
+        "namespace_id": "51002",
+        "simple": {
+          "limit": 4,
+          "period": 60,
+        },
       },
     ],
   },

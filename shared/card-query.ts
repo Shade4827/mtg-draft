@@ -24,8 +24,9 @@ export const CARD_SUMMARY_COLUMNS = `
 `;
 
 /**
- * 部分一致は FTS5 trigram に任せる。name_search の B-tree は前方一致にしか効かず、
- * 書き込み行数が増えるので付けない。ORDER BY はヒットした行だけを並べる。
+ * 部分一致は FTS5 trigram に任せる。name_index の LIKE に ESCAPE は付けない。
+ * 付けると索引が使われず、仮想表を読む。
+ * name_search の前方一致は並べ替えだけに使い、その列の二次索引は付けない。
  */
 export function cardSearchQuery(
   slot: CardSlot,
@@ -48,7 +49,7 @@ export function cardSearchQuery(
 SELECT ${CARD_SUMMARY_COLUMNS}
 FROM ${fts} f
 JOIN ${cards} c ON c.id = f.rowid
-WHERE f.name_index LIKE ? ESCAPE '\\'
+WHERE f.name_index LIKE ?
 ORDER BY
   CASE
     WHEN c.name_search = ? THEN 0
