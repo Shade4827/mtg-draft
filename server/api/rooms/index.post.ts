@@ -1,4 +1,5 @@
 import { isParticipantId, normalizeDisplayName } from "#shared/draft-room";
+import { isRoomToken } from "#shared/room-token";
 import { useRooms } from "../../utils/rooms";
 
 interface CreateBody {
@@ -26,8 +27,16 @@ export default defineEventHandler(async (event) => {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ participantId, displayName }),
     });
-  if (!response.ok) {
+  let payload: unknown;
+  try {
+    payload = await response.json();
+  } catch {
     throw createError({ statusCode: 503, statusMessage: "room_create_failed" });
   }
-  return { roomId };
+  const token =
+    payload && typeof payload === "object" && "token" in payload ? payload.token : undefined;
+  if (!response.ok || typeof token !== "string" || !isRoomToken(token)) {
+    throw createError({ statusCode: 503, statusMessage: "room_create_failed" });
+  }
+  return { roomId, token };
 });

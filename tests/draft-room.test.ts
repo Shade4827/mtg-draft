@@ -19,13 +19,29 @@ const ids = {
   extra: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
 } as const;
 
+const publics = {
+  host: "11111111-1111-4111-8111-111111111111",
+  beta: "22222222-2222-4222-8222-222222222222",
+  gamma: "33333333-3333-4333-8333-333333333333",
+  delta: "44444444-4444-4444-8444-444444444444",
+  extra: "55555555-5555-4555-8555-555555555555",
+} as const;
+
+const tokenHash = "ab".repeat(32);
+
 function mustRoom(result: RoomCommandResult): RoomRecord {
   if (!result.ok) throw new Error(result.code);
   return result.room;
 }
 
+function membership(id: keyof typeof ids) {
+  return { publicId: publics[id], tokenHash };
+}
+
 function lobby(): RoomRecord {
-  return mustRoom(createRoom(null, { participantId: ids.host, displayName: "ホスト" }, 1));
+  return mustRoom(
+    createRoom(null, { participantId: ids.host, displayName: "ホスト", ...membership("host") }, 1),
+  );
 }
 
 function join(
@@ -34,11 +50,15 @@ function join(
   displayName: string,
   now: number,
 ): RoomRecord {
+  const key = (Object.keys(ids) as (keyof typeof ids)[]).find(
+    (name) => ids[name] === participantId,
+  );
+  if (!key) throw new Error(participantId);
   return mustRoom(
     applyClientCommand(
       room,
       { type: "hello", participantId, displayName },
-      { now, random: () => 0 },
+      { now, random: () => 0, credential: membership(key) },
     ),
   );
 }
@@ -49,23 +69,44 @@ function fullLobby(): RoomRecord {
 
 describe("ルームの作成と参加", () => {
   it("作成者をホストにし、席はまだ無い", () => {
-    const result = createRoom(null, { participantId: ids.host, displayName: " ホスト " }, 10);
+    const result = createRoom(
+      null,
+      { participantId: ids.host, displayName: " ホスト ", ...membership("host") },
+      10,
+    );
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.mutation.kind).toBe("create");
     expect(result.room.phase).toBe("lobby");
     expect(result.room.hostParticipantId).toBe(ids.host);
     expect(result.room.participants).toEqual([
-      { participantId: ids.host, displayName: "ホスト", seat: null, joinedAt: 10 },
+      {
+        participantId: ids.host,
+        publicId: publics.host,
+        tokenHash,
+        displayName: "ホスト",
+        seat: null,
+        joinedAt: 10,
+      },
     ]);
   });
 
   it("空の表示名と長すぎる表示名は拒否する", () => {
-    expect(createRoom(null, { participantId: ids.host, displayName: "  " }, 1).ok).toBe(false);
+    expect(
+      createRoom(null, { participantId: ids.host, displayName: "  ", ...membership("host") }, 1).ok,
+    ).toBe(false);
     const longName = "あ".repeat(41);
-    const result = createRoom(null, { participantId: ids.host, displayName: longName }, 1);
+    const result = createRoom(
+      null,
+      { participantId: ids.host, displayName: longName, ...membership("host") },
+      1,
+    );
     expect(result).toEqual({ ok: false, code: "invalid_name" });
-    const ok = createRoom(null, { participantId: ids.host, displayName: "あ".repeat(40) }, 1);
+    const ok = createRoom(
+      null,
+      { participantId: ids.host, displayName: "あ".repeat(40), ...membership("host") },
+      1,
+    );
     expect(ok.ok).toBe(true);
   });
 
@@ -110,7 +151,7 @@ describe("追い出し", () => {
     const room = join(lobby(), ids.beta, "B", 2);
     const kicked = applyClientCommand(
       room,
-      { type: "kick", participantId: ids.host, targetId: ids.beta },
+      { type: "kick", participantId: ids.host, targetId: publics.beta },
       { now: 3, random: () => 0 },
     );
     expect(kicked.ok).toBe(true);
@@ -126,7 +167,7 @@ describe("追い出し", () => {
     const room = join(lobby(), ids.beta, "B", 2);
     const result = applyClientCommand(
       room,
-      { type: "kick", participantId: ids.beta, targetId: ids.host },
+      { type: "kick", participantId: ids.beta, targetId: publics.host },
       { now: 3, random: () => 0 },
     );
     expect(result).toEqual({ ok: false, code: "not_host" });
@@ -135,7 +176,7 @@ describe("追い出し", () => {
   it("ホスト自身は追い出せない", () => {
     const result = applyClientCommand(
       lobby(),
-      { type: "kick", participantId: ids.host, targetId: ids.host },
+      { type: "kick", participantId: ids.host, targetId: publics.host },
       { now: 2, random: () => 0 },
     );
     expect(result).toEqual({ ok: false, code: "cannot_kick_host" });
@@ -218,7 +259,7 @@ describe("追い出し", () => {
     );
     const result = applyClientCommand(
       started,
-      { type: "kick", participantId: ids.host, targetId: ids.beta },
+      { type: "kick", participantId: ids.host, targetId: publics.beta },
       { now: 6, random: () => 0 },
     );
     expect(result).toEqual({ ok: false, code: "room_started" });
@@ -276,7 +317,7 @@ describe("席順", () => {
     expect(result.mutation.seats).toHaveLength(PLAYER_COUNT);
     const view = roomView(result.room);
     expect(view.participants.map((participant) => participant.seat)).toEqual([1, 2, 3, 4]);
-    expect(hostCanStart(view, ids.host)).toBe(false);
+    expect(hostCanStart(view)).toBe(false);
   });
 
   it("開始後の新規参加は拒否する", () => {
@@ -344,7 +385,7 @@ describe("再接続", () => {
     const kicked = mustRoom(
       applyClientCommand(
         room,
-        { type: "kick", participantId: ids.host, targetId: ids.beta },
+        { type: "kick", participantId: ids.host, targetId: publics.beta },
         { now: 3, random: () => 0 },
       ),
     );
@@ -362,14 +403,31 @@ describe("再接続", () => {
 
   it("開始前の表示は参加順で、ホストだけ開始と追い出しができる", () => {
     const room = join(lobby(), ids.beta, "B", 2);
-    const view = roomView(room);
-    expect(view.participants.map((participant) => participant.displayName)).toEqual([
+    const hostView = roomView(room, ids.host);
+    const guestView = roomView(room, ids.beta);
+    expect(hostView.participants.map((participant) => participant.displayName)).toEqual([
       "ホスト",
       "B",
     ]);
-    expect(hostCanStart(view, ids.host)).toBe(false);
-    expect(hostCanKick(view, ids.host, ids.beta)).toBe(true);
-    expect(hostCanKick(view, ids.beta, ids.host)).toBe(false);
-    expect(hostCanKick(view, ids.host, ids.host)).toBe(false);
+    expect(hostView.youAreHost).toBe(true);
+    expect(guestView.youAreHost).toBe(false);
+    expect(hostCanStart(hostView)).toBe(false);
+    expect(hostCanKick(hostView, publics.beta)).toBe(true);
+    expect(hostCanKick(guestView, publics.host)).toBe(false);
+    expect(hostCanKick(hostView, publics.host)).toBe(false);
+    const shown = JSON.stringify(guestView);
+    expect(shown).not.toContain(ids.host);
+    expect(shown).not.toContain(ids.beta);
+    expect(shown).not.toContain(tokenHash);
+  });
+
+  it("参加者 ID を公開 ID の代わりに指定しても追い出せない", () => {
+    const room = join(lobby(), ids.beta, "B", 2);
+    const result = applyClientCommand(
+      room,
+      { type: "kick", participantId: ids.host, targetId: ids.beta },
+      { now: 3, random: () => 0 },
+    );
+    expect(result).toEqual({ ok: false, code: "not_in_room" });
   });
 });

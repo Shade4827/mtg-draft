@@ -72,12 +72,9 @@ export function roomErrorMessage(code: RoomErrorCode): string {
 export function applyRoomServerEvent(
   state: RoomConnectionState,
   event: ServerEvent,
-  participantId: string,
 ): RoomConnectionState {
   if (event.type === "state") {
-    const self = event.room.participants.find(
-      (participant) => participant.participantId === participantId,
-    );
+    const self = event.room.participants.find((participant) => participant.isYou);
     return {
       ...state,
       room: event.room,

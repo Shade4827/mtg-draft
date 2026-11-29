@@ -6,7 +6,7 @@ import {
   type ServerEvent,
 } from "#shared/draft-room";
 import { saveDisplayName, takeRejoinName } from "#shared/display-name";
-import { loadParticipantId } from "#shared/participant-id";
+import { loadParticipantId, loadRoomToken, saveRoomToken } from "#shared/participant-id";
 import {
   applyRoomServerEvent,
   applyRoomSocketClose,
@@ -40,9 +40,7 @@ let attempt = 0;
 let retryTimer: ReturnType<typeof setTimeout> | undefined;
 let pendingName: string | null = null;
 
-const isHost = computed(
-  () => room.value != null && room.value.hostParticipantId === participantId.value,
-);
+const isHost = computed(() => room.value?.youAreHost === true);
 
 onMounted(() => {
   if (!roomId.value) return;
@@ -109,10 +107,12 @@ function connect(): void {
 
 function sendHello(): void {
   if (!socket || socket.readyState !== WebSocket.OPEN || !participantId.value) return;
-  const command: { type: "hello"; participantId: string; displayName?: string } = {
+  const token = loadRoomToken(roomId.value);
+  const command: { type: "hello"; participantId: string; displayName?: string; token?: string } = {
     type: "hello",
     participantId: participantId.value,
   };
+  if (token) command.token = token;
   if (pendingName) command.displayName = pendingName;
   socket.send(JSON.stringify(command));
 }
@@ -195,8 +195,9 @@ function commit(next: RoomConnectionState): void {
 }
 
 function applyEvent(event: ServerEvent): void {
+  if (event.type === "state" && event.token) saveRoomToken(roomId.value, event.token);
   const current = connection();
-  const next = applyRoomServerEvent(current, event, participantId.value);
+  const next = applyRoomServerEvent(current, event);
   commit(next);
   if ((next.stopped && !current.stopped) || (next.kicked && !current.kicked)) socket?.close();
 }
@@ -218,7 +219,6 @@ async function copyUrl(): Promise<void> {
     :share-url="shareUrl"
     :copied="copied"
     :room="room"
-    :participant-id="participantId"
     :action-error="actionError"
     @copy="copyUrl"
     @submit-name="submitName"

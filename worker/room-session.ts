@@ -1,10 +1,13 @@
 // 卓の進行は SQLite だけが持つ。このクラスのフィールドに進行状態は置かない。
-// Hibernation でインスタンスは消える。WebSocket の添付は参加者 ID だけで、
-// 接続が生きていればランタイムが残す。切断と再接続では SQL もアラームも更新しない。
+// Hibernation でインスタンスは消える。WebSocket の添付は、hello で確かめた参加者 ID だけ。
+// 一度付けたら上書きしない。切断と再接続では SQL もアラームも更新しない。
 
 import {
   applyClientCommand,
+  type ClientCommand,
   createRoom,
+  isParticipantId,
+  type JoinCredential,
   KICKED_CLOSE_CODE,
   LEFT_CLOSE_CODE,
   type ParticipantRecord,
@@ -19,6 +22,7 @@ import {
 } from "../shared/draft-room";
 import { parseStoredDraft } from "../shared/draft-progress";
 import { ROOM_RETENTION_MS, SCHEMA_VERSION } from "../shared/room-retention";
+import { isRoomToken, isTokenHash, sha256Hex, tokenHashesEqual } from "../shared/room-token";
 
 const MAX_MESSAGE_CHARS = 48_000;
 
@@ -57,6 +61,7 @@ export interface RoomSessionOptions {
   now: () => number;
   random: () => number;
   nextId: () => string;
+  nextToken: () => string;
   sockets: () => readonly RoomSocket[];
 }
 
@@ -70,6 +75,13 @@ interface ParticipantColumns extends Record<string, SqlValue> {
   display_name: string;
   seat: number | null;
   joined_at: number;
+  public_id: string | null;
+  token_hash: string | null;
+}
+
+interface HelloAuth {
+  credential?: JoinCredential;
+  issuedToken?: string;
 }
 
 export class RoomSession {
@@ -83,6 +95,7 @@ export class RoomSession {
     this.store.transactionSync(() => {
       this.createBaseTables();
       if (this.schemaVersion() < 1) this.migrateToV1(this.options.now());
+      if (this.schemaVersion() < 2) this.migrateToV2();
     });
   }
 
@@ -96,12 +109,23 @@ export class RoomSession {
   async create(input: {
     participantId: string;
     displayName: string;
-  }): Promise<{ ok: true } | { ok: false; code: RoomErrorCode }> {
+  }): Promise<{ ok: true; token: string } | { ok: false; code: RoomErrorCode }> {
     this.ensureSchema();
-    const result = createRoom(this.loadRoom(), input, this.options.now());
+    const token = this.options.nextToken();
+    if (!isRoomToken(token)) return { ok: false, code: "invalid_message" };
+    const result = createRoom(
+      this.loadRoom(),
+      {
+        participantId: input.participantId,
+        displayName: input.displayName,
+        publicId: this.options.nextId(),
+        tokenHash: await sha256Hex(token),
+      },
+      this.options.now(),
+    );
     if (!result.ok) return { ok: false, code: result.code };
     await this.persist(result);
-    return { ok: true };
+    return { ok: true, token };
   }
 
   async handleMessage(socket: RoomSocket, message: string | ArrayBuffer): Promise<void> {
@@ -145,24 +169,77 @@ export class RoomSession {
       this.send(socket, { type: "error", code: "invalid_message" });
       return;
     }
-    const result = applyClientCommand(this.loadRoom(), command, {
+    const pinned = attachedParticipantId(socket);
+    if (pinned && command.participantId !== pinned) {
+      this.send(socket, { type: "error", code: "invalid_participant" });
+      return;
+    }
+    if (!pinned && command.type !== "hello") {
+      this.send(socket, { type: "error", code: "invalid_participant" });
+      return;
+    }
+    const room = this.loadRoom();
+    const auth: ({ ok: true } & HelloAuth) | { ok: false; code: RoomErrorCode } = pinned
+      ? { ok: true }
+      : await this.authenticateHello(room, command);
+    if (!auth.ok) {
+      this.send(socket, { type: "error", code: auth.code });
+      return;
+    }
+    const result = applyClientCommand(room, command, {
       now: this.options.now(),
       random: this.options.random,
       nextId: this.options.nextId,
+      credential: auth.credential,
     });
     if (!result.ok) {
       this.send(socket, { type: "error", code: result.code });
       return;
     }
     await this.persist(result);
-    // 添付は参加者 ID だけ。ドラフトは SQL にあり、ここへ置くと休止後に古くなる。
-    socket.serializeAttachment({ participantId: command.participantId });
+    if (!pinned && command.type === "hello" && inRoom(result.room, command.participantId)) {
+      socket.serializeAttachment({ participantId: command.participantId });
+    }
     if (result.omitParticipantId) {
       this.closeParticipant(result.omitParticipantId, command.type === "leave" ? "left" : "kicked");
     }
-    if (result.broadcast) this.sendViews(result.room, result.omitParticipantId);
-    else if (command.type === "hello") this.sendToParticipant(result.room, command.participantId);
-    else this.sendView(socket, result.room, command.participantId);
+    const issuedToken = auth.issuedToken;
+    if (result.broadcast) {
+      this.sendViews(result.room, result.omitParticipantId, issuedToken ? socket : undefined);
+      if (issuedToken) this.sendView(socket, result.room, command.participantId, issuedToken);
+    } else if (command.type === "hello") {
+      this.sendToParticipant(result.room, command.participantId);
+    } else this.sendView(socket, result.room, command.participantId);
+  }
+
+  // 未接続の hello だけが身元を決める。既存の参加者はトークンのハッシュが一致したときだけ通す。
+  private async authenticateHello(
+    room: RoomRecord | null,
+    command: ClientCommand,
+  ): Promise<({ ok: true } & HelloAuth) | { ok: false; code: RoomErrorCode }> {
+    if (command.type !== "hello") return { ok: false, code: "invalid_participant" };
+    const member = room?.participants.find(
+      (participant) => participant.participantId === command.participantId,
+    );
+    if (member) {
+      if (!(await this.tokenMatches(command.token, member.tokenHash))) {
+        return { ok: false, code: "invalid_participant" };
+      }
+      return { ok: true };
+    }
+    if (!room || !isParticipantId(command.participantId)) return { ok: true };
+    const issuedToken = this.options.nextToken();
+    if (!isRoomToken(issuedToken)) return { ok: false, code: "invalid_message" };
+    return {
+      ok: true,
+      issuedToken,
+      credential: { publicId: this.options.nextId(), tokenHash: await sha256Hex(issuedToken) },
+    };
+  }
+
+  private async tokenMatches(token: string | undefined, hash: string): Promise<boolean> {
+    if (!token || !isRoomToken(token) || !isTokenHash(hash)) return false;
+    return tokenHashesEqual(await sha256Hex(token), hash);
   }
 
   private schemaVersion(): number {
@@ -191,7 +268,9 @@ export class RoomSession {
         participant_id TEXT PRIMARY KEY,
         display_name TEXT NOT NULL,
         seat INTEGER,
-        joined_at INTEGER NOT NULL
+        joined_at INTEGER NOT NULL,
+        public_id TEXT,
+        token_hash TEXT
       )`,
     );
     this.sql(
@@ -211,19 +290,36 @@ export class RoomSession {
   // 期限の列を足す。ドラフトの JSON は変えない。
   private migrateToV1(now: number): void {
     this.ensureColumn(
+      "room",
       "activity_at",
       "ALTER TABLE room ADD COLUMN activity_at INTEGER NOT NULL DEFAULT 0",
     );
     this.ensureColumn(
+      "room",
       "cleanup_at",
       "ALTER TABLE room ADD COLUMN cleanup_at INTEGER NOT NULL DEFAULT 0",
     );
     this.backfillDeadline(now);
-    this.sql("INSERT INTO meta (id, schema_version) VALUES (1, ?)", SCHEMA_VERSION);
+    this.sql("INSERT INTO meta (id, schema_version) VALUES (1, 1)");
   }
 
-  private ensureColumn(name: string, statement: string): void {
-    const rows = this.rows<{ name: string }>("PRAGMA table_info(room)");
+  // 公開 ID とトークンのハッシュを足す。無い行は NULL のまま読む。
+  private migrateToV2(): void {
+    this.ensureColumn(
+      "participants",
+      "public_id",
+      "ALTER TABLE participants ADD COLUMN public_id TEXT",
+    );
+    this.ensureColumn(
+      "participants",
+      "token_hash",
+      "ALTER TABLE participants ADD COLUMN token_hash TEXT",
+    );
+    this.sql("UPDATE meta SET schema_version = ? WHERE id = 1", SCHEMA_VERSION);
+  }
+
+  private ensureColumn(table: "room" | "participants", name: string, statement: string): void {
+    const rows = this.rows<{ name: string }>(`PRAGMA table_info(${table})`);
     if (rows.some((row) => row.name === name)) return;
     this.sql(statement);
   }
@@ -265,13 +361,15 @@ export class RoomSession {
       throw new Error(`unknown room phase: ${row.phase}`);
     }
     const participants = this.rows<ParticipantColumns>(
-      "SELECT participant_id, display_name, seat, joined_at FROM participants ORDER BY joined_at ASC, participant_id ASC",
+      "SELECT participant_id, display_name, seat, joined_at, public_id, token_hash FROM participants ORDER BY joined_at ASC, participant_id ASC",
     );
     return {
       phase: row.phase,
       hostParticipantId: row.host_participant_id,
       participants: participants.map((participant) => ({
         participantId: participant.participant_id,
+        publicId: typeof participant.public_id === "string" ? participant.public_id : "",
+        tokenHash: typeof participant.token_hash === "string" ? participant.token_hash : "",
         displayName: participant.display_name,
         seat: typeof participant.seat === "number" ? participant.seat : null,
         joinedAt: participant.joined_at,
@@ -362,10 +460,12 @@ export class RoomSession {
 
   private insertParticipant(participant: ParticipantRecord): void {
     this.sql(
-      "INSERT INTO participants (participant_id, display_name, seat, joined_at) VALUES (?, ?, NULL, ?)",
+      "INSERT INTO participants (participant_id, display_name, seat, joined_at, public_id, token_hash) VALUES (?, ?, NULL, ?, ?, ?)",
       participant.participantId,
       participant.displayName,
       participant.joinedAt,
+      participant.publicId,
+      participant.tokenHash,
     );
   }
 
@@ -383,8 +483,9 @@ export class RoomSession {
     }
   }
 
-  private sendViews(room: RoomRecord, omitParticipantId?: string): void {
+  private sendViews(room: RoomRecord, omitParticipantId?: string, skip?: RoomSocket): void {
     for (const socket of this.options.sockets()) {
+      if (socket === skip) continue;
       const viewer = attachedParticipantId(socket);
       if (!viewer || viewer === omitParticipantId) continue;
       if (socket.readyState !== SOCKET_OPEN) continue;
@@ -401,8 +502,10 @@ export class RoomSession {
     }
   }
 
-  private sendView(socket: RoomSocket, room: RoomRecord, viewerId: string): void {
-    const event: ServerEvent = { type: "state", room: roomView(room, viewerId) };
+  private sendView(socket: RoomSocket, room: RoomRecord, viewerId: string, token?: string): void {
+    const event: ServerEvent = token
+      ? { type: "state", room: roomView(room, viewerId), token }
+      : { type: "state", room: roomView(room, viewerId) };
     this.send(socket, event);
   }
 
@@ -441,4 +544,8 @@ function attachedParticipantId(socket: RoomSocket): string | null {
   if (!value || typeof value !== "object" || !("participantId" in value)) return null;
   const participantId = value.participantId;
   return typeof participantId === "string" ? participantId : null;
+}
+
+function inRoom(room: RoomRecord, participantId: string): boolean {
+  return room.participants.some((participant) => participant.participantId === participantId);
 }

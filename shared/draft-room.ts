@@ -13,6 +13,7 @@ import {
   yourDraft,
   type YourDraftView,
 } from "./draft-progress";
+import { isRoomToken, isTokenHash } from "./room-token";
 
 export type {
   DraftPublicView,
@@ -43,6 +44,8 @@ export type Phase = "lobby" | "started";
 
 export interface ParticipantRecord {
   participantId: string;
+  publicId: string;
+  tokenHash: string;
   displayName: string;
   seat: number | null;
   joinedAt: number;
@@ -56,10 +59,11 @@ export interface RoomRecord {
 }
 
 export interface RoomParticipantView {
-  participantId: string;
+  publicId: string;
   displayName: string;
   seat: number | null;
   isHost: boolean;
+  isYou: boolean;
   waiting: boolean;
   picking: boolean;
   registered: boolean;
@@ -67,7 +71,7 @@ export interface RoomParticipantView {
 
 export interface RoomView {
   phase: Phase;
-  hostParticipantId: string;
+  youAreHost: boolean;
   participants: RoomParticipantView[];
   draft: DraftPublicView | null;
   you: YourDraftView | null;
@@ -113,22 +117,28 @@ export type RoomCommandResult =
   | { ok: false; code: RoomErrorCode };
 
 export type ClientCommand =
-  | { type: "hello"; participantId: string; displayName?: string }
+  | { type: "hello"; participantId: string; displayName?: string; token?: string }
   | { type: "kick"; participantId: string; targetId: string }
   | { type: "leave"; participantId: string }
   | { type: "start"; participantId: string; mode: DraftMode }
   | DraftClientCommand;
 
 export type ServerEvent =
-  | { type: "state"; room: RoomView }
+  | { type: "state"; room: RoomView; token?: string }
   | { type: "error"; code: RoomErrorCode }
   | { type: "kicked" }
   | { type: "left" };
+
+export interface JoinCredential {
+  publicId: string;
+  tokenHash: string;
+}
 
 export interface RoomCommandOptions {
   now: number;
   random: () => number;
   nextId?: () => string;
+  credential?: JoinCredential;
 }
 
 const ROOM_ERROR_CODES: readonly RoomErrorCode[] = [
@@ -170,15 +180,18 @@ export function normalizeDisplayName(value: unknown): string | null {
 
 export function createRoom(
   existing: RoomRecord | null,
-  input: { participantId: string; displayName: string },
+  input: { participantId: string; displayName: string; publicId: string; tokenHash: string },
   now: number,
 ): RoomCommandResult {
   if (!isParticipantId(input.participantId)) return fail("invalid_participant");
+  if (!validCredential(input.participantId, input)) return fail("invalid_participant");
   const displayName = normalizeDisplayName(input.displayName);
   if (!displayName) return fail("invalid_name");
   if (existing) return fail("room_exists");
   const participant: ParticipantRecord = {
     participantId: input.participantId,
+    publicId: input.publicId,
+    tokenHash: input.tokenHash,
     displayName,
     seat: null,
     joinedAt: now,
@@ -200,7 +213,7 @@ export function applyClientCommand(
   command: ClientCommand,
   options: RoomCommandOptions,
 ): RoomCommandResult {
-  if (command.type === "hello") return applyHello(existing, command, options.now);
+  if (command.type === "hello") return applyHello(existing, command, options);
   if (command.type === "kick") return applyKick(existing, command);
   if (command.type === "leave") return applyLeave(existing, command);
   if (command.type === "start") return applyStart(existing, command, options.random);
@@ -221,14 +234,15 @@ export function roomView(room: RoomRecord, viewerId: string | null = null): Room
   });
   return {
     phase: room.phase,
-    hostParticipantId: room.hostParticipantId,
-    participants: indexed.map(({ participant }) => {
+    youAreHost: viewerId != null && viewerId === room.hostParticipantId,
+    participants: indexed.map(({ participant }, index) => {
       const flags = playerFlags(room.draft, participant.participantId);
       return {
-        participantId: participant.participantId,
+        publicId: participant.publicId || `seat-${participant.seat ?? index + 1}`,
         displayName: participant.displayName,
         seat: participant.seat,
         isHost: participant.participantId === room.hostParticipantId,
+        isYou: viewerId != null && participant.participantId === viewerId,
         waiting: flags.waiting,
         picking: flags.picking,
         registered: flags.registered,
@@ -239,20 +253,14 @@ export function roomView(room: RoomRecord, viewerId: string | null = null): Room
   };
 }
 
-export function hostCanStart(view: RoomView, participantId: string): boolean {
-  return (
-    view.phase === "lobby" &&
-    view.hostParticipantId === participantId &&
-    view.participants.length === PLAYER_COUNT
-  );
+export function hostCanStart(view: RoomView): boolean {
+  return view.phase === "lobby" && view.youAreHost && view.participants.length === PLAYER_COUNT;
 }
 
-export function hostCanKick(view: RoomView, actorId: string, targetId: string): boolean {
+export function hostCanKick(view: RoomView, targetPublicId: string): boolean {
+  const target = view.participants.find((participant) => participant.publicId === targetPublicId);
   return (
-    view.phase === "lobby" &&
-    view.hostParticipantId === actorId &&
-    actorId !== targetId &&
-    view.participants.some((participant) => participant.participantId === targetId)
+    view.phase === "lobby" && view.youAreHost && target != null && !target.isYou && !target.isHost
   );
 }
 
@@ -261,15 +269,27 @@ export function parseClientCommand(value: unknown): ClientCommand | null {
   const record = value as Record<string, unknown>;
   if (typeof record.participantId !== "string") return null;
   if (record.type === "hello") {
+    if (record.token !== undefined && typeof record.token !== "string") return null;
+    const token =
+      typeof record.token === "string" && record.token.length > 0 ? record.token : undefined;
     if (record.displayName === undefined) {
-      return { type: "hello", participantId: record.participantId };
+      return token
+        ? { type: "hello", participantId: record.participantId, token }
+        : { type: "hello", participantId: record.participantId };
     }
     if (typeof record.displayName !== "string") return null;
-    return {
-      type: "hello",
-      participantId: record.participantId,
-      displayName: record.displayName,
-    };
+    return token
+      ? {
+          type: "hello",
+          participantId: record.participantId,
+          displayName: record.displayName,
+          token,
+        }
+      : {
+          type: "hello",
+          participantId: record.participantId,
+          displayName: record.displayName,
+        };
   }
   if (record.type === "start") {
     if (record.mode !== "self" && record.mode !== "host") return null;
@@ -294,7 +314,10 @@ export function parseServerEvent(value: unknown): ServerEvent | null {
     return { type: "error", code: record.code };
   }
   if (record.type === "state" && isRoomView(record.room)) {
-    return { type: "state", room: record.room };
+    if (typeof record.token !== "string" || !isRoomToken(record.token)) {
+      return { type: "state", room: record.room };
+    }
+    return { type: "state", room: record.room, token: record.token };
   }
   return null;
 }
@@ -302,7 +325,7 @@ export function parseServerEvent(value: unknown): ServerEvent | null {
 function applyHello(
   existing: RoomRecord | null,
   command: Extract<ClientCommand, { type: "hello" }>,
-  now: number,
+  options: RoomCommandOptions,
 ): RoomCommandResult {
   if (!isParticipantId(command.participantId)) return fail("invalid_participant");
   if (!existing) return fail("room_gone");
@@ -314,11 +337,20 @@ function applyHello(
   if (command.displayName === undefined) return fail("need_name");
   const displayName = normalizeDisplayName(command.displayName);
   if (!displayName) return fail("invalid_name");
+  const credential = options.credential;
+  if (!credential || !validCredential(command.participantId, credential)) {
+    return fail("invalid_participant");
+  }
+  if (existing.participants.some((participant) => participant.publicId === credential.publicId)) {
+    return fail("invalid_participant");
+  }
   const participant: ParticipantRecord = {
     participantId: command.participantId,
+    publicId: credential.publicId,
+    tokenHash: credential.tokenHash,
     displayName,
     seat: null,
-    joinedAt: now,
+    joinedAt: options.now,
   };
   const participants = [...existing.participants, participant];
   const hostPresent = existing.participants.some(
@@ -376,18 +408,19 @@ function applyKick(
   if (!existing) return fail("room_gone");
   if (existing.hostParticipantId !== command.participantId) return fail("not_host");
   if (existing.phase !== "lobby") return fail("room_started");
-  if (command.targetId === existing.hostParticipantId) return fail("cannot_kick_host");
-  if (!findParticipant(existing, command.targetId)) return fail("not_in_room");
+  const target = findByPublicId(existing, command.targetId);
+  if (!target) return fail("not_in_room");
+  if (target.participantId === existing.hostParticipantId) return fail("cannot_kick_host");
   return succeed(
     {
       ...existing,
       participants: existing.participants.filter(
-        (participant) => participant.participantId !== command.targetId,
+        (participant) => participant.participantId !== target.participantId,
       ),
     },
-    { kind: "kick", targetId: command.targetId },
+    { kind: "kick", targetId: target.participantId },
     true,
-    command.targetId,
+    target.participantId,
   );
 }
 
@@ -469,6 +502,21 @@ function findParticipant(room: RoomRecord, participantId: string): ParticipantRe
   return room.participants.find((participant) => participant.participantId === participantId);
 }
 
+function findByPublicId(room: RoomRecord, publicId: string): ParticipantRecord | undefined {
+  return room.participants.find((participant) => participant.publicId === publicId);
+}
+
+function validCredential(
+  participantId: string,
+  credential: { publicId: string; tokenHash: string },
+): boolean {
+  return (
+    isParticipantId(credential.publicId) &&
+    credential.publicId !== participantId &&
+    isTokenHash(credential.tokenHash)
+  );
+}
+
 function codePointLength(value: string): number {
   let length = 0;
   for (let index = 0; index < value.length;) {
@@ -525,7 +573,7 @@ function isRoomView(value: unknown): value is RoomView {
   if (!value || typeof value !== "object") return false;
   const record = value as Record<string, unknown>;
   if (record.phase !== "lobby" && record.phase !== "started") return false;
-  if (typeof record.hostParticipantId !== "string") return false;
+  if (typeof record.youAreHost !== "boolean") return false;
   if (!Array.isArray(record.participants) || !record.participants.every(isParticipantView)) {
     return false;
   }
@@ -537,10 +585,11 @@ function isParticipantView(value: unknown): value is RoomParticipantView {
   if (!value || typeof value !== "object") return false;
   const record = value as Record<string, unknown>;
   return (
-    typeof record.participantId === "string" &&
+    typeof record.publicId === "string" &&
     typeof record.displayName === "string" &&
     (record.seat === null || typeof record.seat === "number") &&
     typeof record.isHost === "boolean" &&
+    typeof record.isYou === "boolean" &&
     typeof record.waiting === "boolean" &&
     typeof record.picking === "boolean" &&
     typeof record.registered === "boolean"

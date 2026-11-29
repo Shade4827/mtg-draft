@@ -25,19 +25,15 @@ const emit = defineEmits<{
 
 const askingLeave = ref(Boolean(props.confirmLeave));
 
-const isHost = computed(
-  () => props.room != null && props.room.hostParticipantId === props.participantId,
-);
-const canStart = computed(
-  () => props.room != null && hostCanStart(props.room, props.participantId),
-);
+const isHost = computed(() => props.room?.youAreHost === true);
+const canStart = computed(() => props.room != null && hostCanStart(props.room));
 const notice = computed(() => presenceNotice(props.presence));
 const failure = computed(() => presenceIsFailure(props.presence));
 const showJoin = computed(() => props.presence === "need_name" || props.presence === "kicked");
 const prompt = computed(() => leavePromptCopy(props.room?.phase));
 
 function canKick(targetId: string): boolean {
-  return props.room != null && hostCanKick(props.room, props.participantId, targetId);
+  return props.room != null && hostCanKick(props.room, targetId);
 }
 
 function textValue(event: Event): string {
@@ -118,20 +114,18 @@ function confirmLeave(): void {
             <p :class="roomStatusIsFailure(room) ? 'error' : 'chip'">{{ roomStatusLabel(room) }}</p>
           </div>
           <ul class="person-list">
-            <li v-for="person in room.participants" :key="person.participantId" class="person">
+            <li v-for="person in room.participants" :key="person.publicId" class="person">
               <span class="name">{{ person.displayName }}</span>
               <span v-if="person.isHost" class="chip">主催者</span>
-              <span v-if="person.participantId === participantId" class="chip chip-ink"
-                >あなた</span
-              >
+              <span v-if="person.isYou" class="chip chip-ink">あなた</span>
               <span v-if="person.registered" class="chip">登録済み</span>
               <span v-if="person.picking" class="chip">ピック中</span>
               <span v-if="person.waiting" class="chip">パック待ち</span>
               <button
-                v-if="canKick(person.participantId)"
+                v-if="canKick(person.publicId)"
                 type="button"
                 class="btn btn-small btn-danger"
-                @click="emit('kick', person.participantId)"
+                @click="emit('kick', person.publicId)"
               >
                 <AppIcon name="kick" />
                 <span>追い出す</span>

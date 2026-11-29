@@ -10,6 +10,7 @@ import {
   type ServerEvent,
 } from "../shared/draft-room";
 import { ROOM_RETENTION_MS } from "../shared/room-retention";
+import { sha256Hex } from "../shared/room-token";
 import { RoomSession, type RoomSocket, type SqlValue } from "../worker/room-session";
 
 const people = {
@@ -118,11 +119,15 @@ function normalizeValue(value: SQLOutputValue): SqlValue {
   throw new Error("unexpected sqlite value");
 }
 
+let tokens = new Map<string, string>();
+
 function harness() {
   const store = new SqliteRoomStore();
   const sockets: FakeSocket[] = [];
   const clock = { now: 1_700_000_000_000 };
+  tokens = new Map();
   let serial = 1;
+  let tokenSerial = 1;
   const open = () =>
     new RoomSession(store, {
       now: () => clock.now,
@@ -132,9 +137,14 @@ function harness() {
         serial += 1;
         return id;
       },
+      nextToken: () => {
+        const token = tokenSerial.toString(16).padStart(64, "0");
+        tokenSerial += 1;
+        return token;
+      },
       sockets: () => sockets,
     });
-  return { store, sockets, clock, open };
+  return { store, sockets, clock, open, tokens };
 }
 
 async function boot(session: RoomSession): Promise<void> {
@@ -147,11 +157,42 @@ function text(command: unknown): string {
 }
 
 function hello(participantId: string, displayName?: string): string {
-  return text(
-    displayName === undefined
-      ? { type: "hello", participantId }
-      : { type: "hello", participantId, displayName },
-  );
+  const token = tokens.get(participantId);
+  const command: { type: "hello"; participantId: string; displayName?: string; token?: string } = {
+    type: "hello",
+    participantId,
+  };
+  if (displayName !== undefined) command.displayName = displayName;
+  if (token) command.token = token;
+  return text(command);
+}
+
+function remember(socket: FakeSocket, participantId: string): void {
+  const event = lastEvent(socket);
+  if (event.type === "state" && event.token) tokens.set(participantId, event.token);
+}
+
+async function createHost(session: RoomSession): Promise<{ ok: true; token: string }> {
+  const created = await session.create({ participantId: people.host, displayName: "ホスト" });
+  if (!created.ok) throw new Error(created.code);
+  tokens.set(people.host, created.token);
+  return created;
+}
+
+async function sayHello(
+  session: RoomSession,
+  socket: FakeSocket,
+  participantId: string,
+  displayName?: string,
+): Promise<void> {
+  await session.handleMessage(socket, hello(participantId, displayName));
+  remember(socket, participantId);
+}
+
+function publicId(view: RoomView, displayName: string): string {
+  const person = view.participants.find((item) => item.displayName === displayName);
+  if (!person) throw new Error(displayName);
+  return person.publicId;
 }
 
 function lastEvent(socket: FakeSocket): ServerEvent {
@@ -195,7 +236,7 @@ describe("Durable Object の SQLite", () => {
     const h = harness();
     const session = h.open();
     await boot(session);
-    await session.create({ participantId: people.host, displayName: "ホスト" });
+    await createHost(session);
     const deadline = cleanupAt(h.store);
     h.store.alarm = null;
     h.clock.now += 60_000;
@@ -210,7 +251,7 @@ describe("Durable Object の SQLite", () => {
     const h = harness();
     const session = h.open();
     await boot(session);
-    await session.create({ participantId: people.host, displayName: "ホスト" });
+    await createHost(session);
     expect(cleanupAt(h.store)).toBe(h.clock.now + ROOM_RETENTION_MS);
     expect(h.store.alarmWrites).toBe(1);
 
@@ -219,19 +260,19 @@ describe("Durable Object の SQLite", () => {
     const gamma = new FakeSocket();
     const delta = new FakeSocket();
     h.sockets.push(host, beta, gamma, delta);
-    await session.handleMessage(host, hello(people.host));
+    await sayHello(session, host, people.host);
     expect(h.store.alarmWrites).toBe(1);
     expect(host.deserializeAttachment()).toEqual({ participantId: people.host });
 
     h.clock.now += 60_000;
-    await session.handleMessage(host, hello(people.host, "別名"));
+    await sayHello(session, host, people.host, "別名");
     expect(cleanupAt(h.store)).toBe(1_700_000_000_000 + ROOM_RETENTION_MS);
     expect(lastState(host).participants[0]?.displayName).toBe("ホスト");
     expect(h.store.alarmWrites).toBe(1);
 
-    await session.handleMessage(beta, hello(people.beta, "B"));
-    await session.handleMessage(gamma, hello(people.gamma, "C"));
-    await session.handleMessage(delta, hello(people.delta, "D"));
+    await sayHello(session, beta, people.beta, "B");
+    await sayHello(session, gamma, people.gamma, "C");
+    await sayHello(session, delta, people.delta, "D");
     expect(cleanupAt(h.store)).toBe(h.clock.now + ROOM_RETENTION_MS);
 
     h.clock.now += 1_000;
@@ -275,7 +316,7 @@ describe("Durable Object の SQLite", () => {
 
     const returned = new FakeSocket();
     h.sockets.push(returned);
-    await revived.handleMessage(returned, hello(people.host));
+    await sayHello(revived, returned, people.host);
     expect(cleanupAt(h.store)).toBe(deadline);
     expect(h.store.alarmWrites).toBe(writes);
     const restored = lastState(returned);
@@ -283,11 +324,11 @@ describe("Durable Object の SQLite", () => {
     expect(restored.you?.hand.map((item) => item.nameEn)).toEqual(["H1", "H2"]);
     expect(restored.participants.map((person) => person.seat)).toEqual([1, 2, 3, 4]);
     expect(restored.draft?.mode).toBe("self");
-    expect(restored.hostParticipantId).toBe(people.host);
+    expect(restored.youAreHost).toBe(true);
 
     const otherTab = new FakeSocket();
     h.sockets.push(otherTab);
-    await revived.handleMessage(otherTab, hello(people.host));
+    await sayHello(revived, otherTab, people.host);
     expect(lastState(otherTab).you?.selectedCardId).toBe(hand.cardId);
     expect(lastState(returned).you?.selectedCardId).toBe(hand.cardId);
 
@@ -337,17 +378,15 @@ describe("Durable Object の SQLite", () => {
     const host = new FakeSocket();
     const beta = new FakeSocket();
     h.sockets.push(host, beta);
-    await revived.handleMessage(host, hello(people.host));
-    await revived.handleMessage(beta, hello(people.beta));
+    await sayHello(revived, host, people.host);
+    await sayHello(revived, beta, people.beta);
     expect(lastState(host).you?.pool.map((item) => item.nameEn)).toEqual(["H1"]);
     expect(lastState(host).you?.hand).toEqual([]);
     expect(JSON.stringify(lastState(host))).not.toContain("H2");
     expect(lastState(beta).you?.queueCount).toBe(1);
     expect(lastState(beta).you?.hand.map((item) => item.nameEn)).toEqual(["B1", "B2"]);
     expect(JSON.stringify(lastState(beta))).not.toContain("H2");
-    expect(
-      lastState(beta).participants.find((person) => person.participantId === people.beta)?.waiting,
-    ).toBe(true);
+    expect(lastState(beta).participants.find((person) => person.isYou)?.waiting).toBe(true);
   });
 
   it("ホスト方式のパックは、休止後もホストにだけ戻る", async () => {
@@ -369,8 +408,8 @@ describe("Durable Object の SQLite", () => {
     const host = new FakeSocket();
     const beta = new FakeSocket();
     h.sockets.push(host, beta);
-    await revived.handleMessage(host, hello(people.host));
-    await revived.handleMessage(beta, hello(people.beta));
+    await sayHello(revived, host, people.host);
+    await sayHello(revived, beta, people.beta);
     const hostView = lastState(host);
     const betaView = lastState(beta);
     expect(hostView.draft?.mode).toBe("host");
@@ -418,7 +457,7 @@ describe("Durable Object の SQLite", () => {
     await boot(revived);
     const host = new FakeSocket();
     h.sockets.push(host);
-    await revived.handleMessage(host, hello(people.host));
+    await sayHello(revived, host, people.host);
     expect(lastState(host).draft?.step).toBe("complete");
     expect(lastState(host).you?.pool.map((item) => item.nameEn)).toEqual(names);
   });
@@ -427,12 +466,12 @@ describe("Durable Object の SQLite", () => {
     const h = harness();
     const session = h.open();
     await boot(session);
-    await session.create({ participantId: people.host, displayName: "ホスト" });
+    await createHost(session);
     const host = new FakeSocket();
     const beta = new FakeSocket();
     h.sockets.push(host, beta);
-    await session.handleMessage(host, hello(people.host));
-    await session.handleMessage(beta, hello(people.beta, "B"));
+    await sayHello(session, host, people.host);
+    await sayHello(session, beta, people.beta, "B");
     const deadline = cleanupAt(h.store);
     const writes = h.store.alarmWrites;
     host.readyState = 3;
@@ -446,15 +485,23 @@ describe("Durable Object の SQLite", () => {
     h.clock.now += 1_000;
     await revived.handleMessage(
       beta,
-      text({ type: "kick", participantId: people.beta, targetId: people.host }),
+      text({
+        type: "kick",
+        participantId: people.beta,
+        targetId: publicId(lastState(beta), "ホスト"),
+      }),
     );
     expect(lastEvent(beta)).toEqual({ type: "error", code: "not_host" });
     const hostAgain = new FakeSocket();
     h.sockets.push(hostAgain);
-    await revived.handleMessage(hostAgain, hello(people.host));
+    await sayHello(revived, hostAgain, people.host);
     await revived.handleMessage(
       hostAgain,
-      text({ type: "kick", participantId: people.host, targetId: people.beta }),
+      text({
+        type: "kick",
+        participantId: people.host,
+        targetId: publicId(lastState(hostAgain), "B"),
+      }),
     );
     expect(beta.closeCode).toBe(KICKED_CLOSE_CODE);
     expect(lastEvent(beta).type).toBe("kicked");
@@ -466,27 +513,29 @@ describe("Durable Object の SQLite", () => {
     const h = harness();
     const session = h.open();
     await boot(session);
-    await session.create({ participantId: people.host, displayName: "ホスト" });
+    await createHost(session);
     const host = new FakeSocket();
     const beta = new FakeSocket();
     const gamma = new FakeSocket();
     h.sockets.push(host, beta, gamma);
-    await session.handleMessage(host, hello(people.host));
+    await sayHello(session, host, people.host);
     h.clock.now += 1_000;
-    await session.handleMessage(beta, hello(people.beta, "B"));
+    await sayHello(session, beta, people.beta, "B");
     h.clock.now += 1_000;
-    await session.handleMessage(gamma, hello(people.gamma, "C"));
+    await sayHello(session, gamma, people.gamma, "C");
     h.clock.now += 1_000;
     await session.handleMessage(host, text({ type: "leave", participantId: people.host }));
     expect(host.closeCode).toBe(LEFT_CLOSE_CODE);
     expect(host.closeReason).toBe("left");
     expect(lastEvent(host)).toEqual({ type: "left" });
     const view = lastState(beta);
-    expect(view.hostParticipantId).toBe(people.beta);
-    expect(view.participants.map((participant) => participant.participantId)).toEqual([
-      people.beta,
-      people.gamma,
-    ]);
+    expect(view.youAreHost).toBe(true);
+    expect(view.participants.map((participant) => participant.displayName)).toEqual(["B", "C"]);
+    expect(view.participants.map((participant) => participant.isHost)).toEqual([true, false]);
+    const shown = JSON.stringify(view);
+    expect(shown).not.toContain(people.host);
+    expect(shown).not.toContain(people.beta);
+    expect(shown).not.toContain(people.gamma);
     expect(cleanupAt(h.store)).toBe(h.clock.now + ROOM_RETENTION_MS);
   });
 
@@ -494,10 +543,10 @@ describe("Durable Object の SQLite", () => {
     const h = harness();
     const session = h.open();
     await boot(session);
-    await session.create({ participantId: people.host, displayName: "ホスト" });
+    await createHost(session);
     const host = new FakeSocket();
     h.sockets.push(host);
-    await session.handleMessage(host, hello(people.host));
+    await sayHello(session, host, people.host);
     const deadline = cleanupAt(h.store);
     if (deadline == null) throw new Error("deadline");
     h.clock.now = deadline - 1;
@@ -515,10 +564,10 @@ describe("Durable Object の SQLite", () => {
 
     const returned = new FakeSocket();
     h.sockets.push(returned);
-    await session.handleMessage(returned, hello(people.host, "ホスト"));
+    await sayHello(session, returned, people.host, "ホスト");
     expect(lastEvent(returned)).toEqual({ type: "error", code: "room_gone" });
-    const created = await session.create({ participantId: people.host, displayName: "ホスト" });
-    expect(created).toEqual({ ok: true });
+    const created = await createHost(session);
+    expect(created.token).toMatch(/^[0-9a-f]{64}$/);
   });
 
   it("壊れたドラフト JSON は操作を受け付けず、期限では消える", async () => {
@@ -527,7 +576,7 @@ describe("Durable Object の SQLite", () => {
     await boot(session);
     const players = await seat(h, session);
     h.store.sql.exec("UPDATE draft_state SET state_json = ? WHERE id = 1", "{");
-    await session.handleMessage(players.host, hello(people.host));
+    await sayHello(session, players.host, people.host);
     expect(lastEvent(players.host)).toEqual({ type: "error", code: "invalid_message" });
     const deadline = cleanupAt(h.store);
     if (deadline == null) throw new Error("deadline");
@@ -542,7 +591,7 @@ describe("Durable Object の SQLite", () => {
     expect(names).toEqual([]);
   });
 
-  it("列が無い既存ルームは JSON を書き換えずに期限を付け、進行を続ける", async () => {
+  it("列が無い既存ルームは JSON を書き換えずに期限を付け、トークンが無い hello では落ちない", async () => {
     const h = harness();
     const draft = initialDraft([people.host, people.beta, people.gamma, people.delta], "self");
     draft.round = 2;
@@ -588,7 +637,7 @@ describe("Durable Object の SQLite", () => {
     const version = h.store.sql
       .exec<{ schema_version: number }>("SELECT schema_version FROM meta WHERE id = 1")
       .toArray();
-    expect(version).toEqual([{ schema_version: 1 }]);
+    expect(version).toEqual([{ schema_version: 2 }]);
 
     h.clock.now += 10_000;
     const again = h.open();
@@ -599,24 +648,13 @@ describe("Durable Object の SQLite", () => {
 
     const host = new FakeSocket();
     h.sockets.push(host);
-    await again.handleMessage(host, hello(people.host));
-    const restored = lastState(host);
-    expect(restored.draft?.round).toBe(2);
-    expect(restored.draft?.mode).toBe("self");
-    expect(restored.you?.selectedCardId).toBe(openCard.cardId);
-    expect(restored.you?.pool.map((item) => item.nameEn)).toEqual(["Kept"]);
-    expect(restored.you?.hand.map((item) => item.nameEn)).toEqual(["Open", "Pass"]);
-    expect(restored.participants.map((person) => person.seat)).toEqual([1, 2, 3, 4]);
-
-    const beta = new FakeSocket();
-    h.sockets.push(beta);
-    await again.handleMessage(beta, hello(people.beta));
-    expect(lastState(beta).you?.queueCount).toBe(1);
-    expect(JSON.stringify(lastState(beta))).not.toContain("Queued");
-    expect(JSON.stringify(lastState(host))).not.toContain("Queued");
-
+    await sayHello(again, host, people.host);
+    expect(lastEvent(host)).toEqual({ type: "error", code: "invalid_participant" });
+    expect(host.deserializeAttachment()).toBeNull();
+    expect(stateJson(h.store)).toBe(json);
     await again.handleMessage(host, text({ type: "confirm_pick", participantId: people.host }));
-    expect(lastState(host).you?.pool.map((item) => item.nameEn)).toEqual(["Kept", "Open"]);
+    expect(lastEvent(host)).toEqual({ type: "error", code: "invalid_participant" });
+    expect(stateJson(h.store)).toBe(json);
   });
 
   it("終わっている既存ルームも未開始の既存ルームも 24 時間で数える", async () => {
@@ -647,10 +685,114 @@ describe("Durable Object の SQLite", () => {
     expect(cleanupAt(lobby.store)).toBe(lobby.clock.now + ROOM_RETENTION_MS);
     const beta = new FakeSocket();
     lobby.sockets.push(beta);
-    await lobbySession.handleMessage(beta, hello(people.beta));
-    expect(lastState(beta).phase).toBe("lobby");
-    expect(lastState(beta).participants).toHaveLength(2);
-    expect(lastState(beta).draft).toBeNull();
+    await sayHello(lobbySession, beta, people.beta);
+    expect(lastEvent(beta)).toEqual({ type: "error", code: "invalid_participant" });
+    expect(beta.deserializeAttachment()).toBeNull();
+    expect(cleanupAt(lobby.store)).toBe(lobby.clock.now + ROOM_RETENTION_MS);
+  });
+});
+
+describe("なりすまし", () => {
+  it("他人の ID やトークンでは hello も操作も拒否し、配る状態に秘密を含めない", async () => {
+    const h = harness();
+    const session = h.open();
+    await boot(session);
+    const created = await createHost(session);
+    const host = new FakeSocket();
+    const beta = new FakeSocket();
+    h.sockets.push(host, beta);
+    await sayHello(session, host, people.host);
+    await sayHello(session, beta, people.beta, "B");
+    const betaToken = tokens.get(people.beta);
+    if (!betaToken) throw new Error("beta token");
+    const hostHash = await sha256Hex(created.token);
+
+    const betaRaw = beta.sent.join("\n");
+    const hostRaw = host.sent.join("\n");
+    expect(betaRaw).not.toContain(people.host);
+    expect(betaRaw).not.toContain(people.beta);
+    expect(betaRaw).not.toContain(created.token);
+    expect(betaRaw).not.toContain(hostHash);
+    expect(betaRaw).toContain(betaToken);
+    expect(hostRaw).not.toContain(betaToken);
+    expect(hostRaw).not.toContain(people.host);
+    expect(hostRaw).not.toContain(people.beta);
+    expect(hostRaw).not.toContain(created.token);
+    expect(hostRaw).not.toContain(hostHash);
+    expect(lastState(beta).youAreHost).toBe(false);
+    expect(lastState(host).youAreHost).toBe(true);
+    const hostPublicId = publicId(lastState(beta), "ホスト");
+
+    const stranger = new FakeSocket();
+    h.sockets.push(stranger);
+    await session.handleMessage(stranger, text({ type: "hello", participantId: people.host }));
+    expect(lastEvent(stranger)).toEqual({ type: "error", code: "invalid_participant" });
+    expect(stranger.deserializeAttachment()).toBeNull();
+    await session.handleMessage(
+      stranger,
+      text({ type: "hello", participantId: people.host, token: betaToken }),
+    );
+    expect(lastEvent(stranger)).toEqual({ type: "error", code: "invalid_participant" });
+    expect(stranger.deserializeAttachment()).toBeNull();
+    await session.handleMessage(
+      stranger,
+      text({ type: "hello", participantId: people.host, token: "0".repeat(64) }),
+    );
+    expect(lastEvent(stranger)).toEqual({ type: "error", code: "invalid_participant" });
+    expect(stranger.deserializeAttachment()).toBeNull();
+
+    await sayHello(session, stranger, people.host);
+    expect(lastEvent(stranger).type).toBe("state");
+    expect(stranger.deserializeAttachment()).toEqual({ participantId: people.host });
+    expect(JSON.stringify(lastState(stranger))).not.toContain(people.beta);
+
+    await session.handleMessage(
+      beta,
+      text({ type: "hello", participantId: people.host, token: created.token }),
+    );
+    expect(lastEvent(beta)).toEqual({ type: "error", code: "invalid_participant" });
+    expect(beta.deserializeAttachment()).toEqual({ participantId: people.beta });
+
+    const before = stateJson(h.store);
+    const forged = [
+      { type: "kick", participantId: people.host, targetId: hostPublicId },
+      { type: "start", participantId: people.host, mode: "self" },
+      { type: "leave", participantId: people.host },
+      {
+        type: "select_card",
+        participantId: people.host,
+        cardId: "00000000-0000-4000-8000-000000000001",
+      },
+      { type: "confirm_pick", participantId: people.host },
+      {
+        type: "save_pack",
+        participantId: people.host,
+        cards: [card(1, "Secret")],
+        confirmCount: true,
+      },
+    ];
+    for (const command of forged) {
+      await session.handleMessage(beta, text(command));
+      expect(lastEvent(beta)).toEqual({ type: "error", code: "invalid_participant" });
+      expect(beta.deserializeAttachment()).toEqual({ participantId: people.beta });
+      expect(JSON.stringify(lastEvent(beta))).not.toContain("Secret");
+    }
+    expect(stateJson(h.store)).toBe(before);
+
+    const fresh = new FakeSocket();
+    h.sockets.push(fresh);
+    await session.handleMessage(fresh, text({ type: "confirm_pick", participantId: people.host }));
+    expect(lastEvent(fresh)).toEqual({ type: "error", code: "invalid_participant" });
+    expect(fresh.deserializeAttachment()).toBeNull();
+    await session.handleMessage(
+      fresh,
+      text({ type: "kick", participantId: people.host, targetId: hostPublicId }),
+    );
+    expect(lastEvent(fresh)).toEqual({ type: "error", code: "invalid_participant" });
+
+    await session.handleMessage(beta, text({ type: "leave", participantId: people.beta }));
+    expect(lastEvent(beta).type).toBe("left");
+    expect(beta.closeCode).toBe(LEFT_CLOSE_CODE);
   });
 });
 
@@ -659,16 +801,16 @@ async function seat(
   session: RoomSession,
   mode: "self" | "host" = "self",
 ): Promise<{ host: FakeSocket; beta: FakeSocket; gamma: FakeSocket; delta: FakeSocket }> {
-  await session.create({ participantId: people.host, displayName: "ホスト" });
+  await createHost(session);
   const host = new FakeSocket();
   const beta = new FakeSocket();
   const gamma = new FakeSocket();
   const delta = new FakeSocket();
   h.sockets.push(host, beta, gamma, delta);
-  await session.handleMessage(host, hello(people.host));
-  await session.handleMessage(beta, hello(people.beta, "B"));
-  await session.handleMessage(gamma, hello(people.gamma, "C"));
-  await session.handleMessage(delta, hello(people.delta, "D"));
+  await sayHello(session, host, people.host);
+  await sayHello(session, beta, people.beta, "B");
+  await sayHello(session, gamma, people.gamma, "C");
+  await sayHello(session, delta, people.delta, "D");
   await session.handleMessage(host, text({ type: "start", participantId: people.host, mode }));
   return { host, beta, gamma, delta };
 }

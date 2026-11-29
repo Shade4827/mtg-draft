@@ -15,6 +15,7 @@ export class DraftRoom extends DurableObject<Cloudflare.Env> {
       now: () => Date.now(),
       random: randomUnit,
       nextId: () => crypto.randomUUID(),
+      nextToken: randomToken,
       sockets: () => this.ctx.getWebSockets(),
     });
     void this.ctx.blockConcurrencyWhile(async () => {
@@ -74,7 +75,7 @@ export class DraftRoom extends DurableObject<Cloudflare.Env> {
       displayName: typeof record.displayName === "string" ? record.displayName : "",
     });
     if (!result.ok) return Response.json({ error: result.code }, { status: 400 });
-    return Response.json({ ok: true });
+    return Response.json({ ok: true, token: result.token });
   }
 }
 
@@ -101,6 +102,14 @@ function durableStore(storage: DurableObjectState["storage"]): RoomDurableStore 
       return storage.deleteAll();
     },
   };
+}
+
+function randomToken(): string {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  let hex = "";
+  for (const byte of bytes) hex += byte.toString(16).padStart(2, "0");
+  return hex;
 }
 
 function randomUnit(): number {
