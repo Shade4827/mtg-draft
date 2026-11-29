@@ -29,4 +29,4 @@ Node.js の版は `.node-version` で管理する。中身はメジャーの `26
 - リントのみ: `vp lint`
 - テスト: `vp test`
 
-手順とデプロイは README を見る。カード検索（ステップ 2）と、ルームの作成からピックとパスの進行までは実装済みです。仕様は `docs/draft-room.md` にあります。
+手順とデプロイは README を見る。仕様は `docs/draft-room.md` にあります。
