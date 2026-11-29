@@ -2,9 +2,9 @@
 
 友人同士でマジック：ザ・ギャザリングのブースタードラフトを進める Web アプリです。パックは実物を使い、アプリはデジタルパックを作りません。各自が手元のカードを登録し、ピックとパスをリアルタイムで同期します。プールの履歴も残します。
 
-公開先は Cloudflare Workers 上の [draft.shade4827.net](https://draft.shade4827.net) です。個人サイト [shade4827.net](https://github.com/Shade4827/shade4827.net) とは別の Worker にします。
+公開中のサイトは [draft.shade4827.net](https://draft.shade4827.net) です。
 
-いま入っているのは **ステップ 1（基盤）**、**ステップ 2（カード検索）**、ルームの作成・参加・席順、パック登録とピック・パス、ドラフト状態の永続化と期限後の削除、それに終了後のプール保存です。トップページからルームを作れます。カード検索はパック登録の中で使います。疎通確認用の `GET /api/health` もあります。仕様は [docs/draft-room.md](docs/draft-room.md) です。
+ルームの作成と参加、席順、パック登録、ピックとパス、ドラフト状態の保存と期限後の削除、終了後のプール保存ができます。トップページからルームを作れます。カード検索はパック登録の中で使います。疎通確認用の `GET /api/health` もあります。仕様は [docs/draft-room.md](docs/draft-room.md) です。
 
 ## 技術スタック
 
@@ -20,7 +20,7 @@ Vite+ は Vite 8 / Rolldown を Nuxt のバンドラとして使います。Nuxt
 
 ## 前提
 
-- Node.js 26（Active LTS、コードネーム Lithium）。版の正はルートの `.node-version`（中身はメジャーの `26`）です。パッチは各ツールが 26 系の最新を取ります。`package.json` の `engines.node` は `>=26` で、26 未満を入れない下限です。GitHub Actions の `actions/setup-node` は `node-version-file: .node-version` でこのファイルを読みます。Vite+ は `.node-version`、`devEngines.runtime`、`engines.node`、`.nvmrc` の順に見るので、このリポジトリでは `.node-version` が先に当たります。`devEngines.runtime` は置かず、Node.js の取得は Vite+ と Actions に任せます。
+- Node.js 26（Active LTS、コードネーム Lithium）。版の正はルートの `.node-version`（中身はメジャーの `26`）です。パッチは各ツールが 26 系の最新を取ります。`package.json` の `engines.node` は `>=26` で、26 未満を入れない下限です。GitHub Actions も `.node-version` を読みます。
 - pnpm 12.18.0。`package.json` の `packageManager` で固定しています。普段は `vp` がこの版を取得するので、pnpm を別に入れる必要はありません。
 - Vite+ の `vp` コマンド。プロジェクトの devDependency `vite-plus` がローカルの `vp` を提供します。グローバルに入れておくと、どのディレクトリからでも同じコマンド名で呼べます。依存関係の追加や削除も `vp add` と `vp remove` を使います。
 
@@ -217,49 +217,26 @@ vite.config.ts       Vite+ のフォーマット、リント、テスト。ア�
 pnpm-workspace.yaml  pnpm の overrides と allowBuilds
 pnpm-lock.yaml       pnpm のロックファイル
 .node-version        Node.js の版。メジャーの 26。GitHub Actions と Vite+ が読む
-wrangler.jsonc       Worker 名、D1、Durable Object のバインディング、compatibility_date。main と assets は書かない
-AGENTS.md            エージェント向けの言語規則とコマンド
-.cursor/rules/       Cursor に常時適用する言語規則
+wrangler.jsonc       Worker 名、D1、Durable Object、回数制限、compatibility_date。main と assets は書かない
 ```
 
 生成物の `.nuxt/`、`.output/`、`.wrangler/`、`storybook-static/` はコミットしません。
 
 ## カード検索
 
-カードデータは Scryfall の Bulk Data **All Cards**（全言語、圧縮で数百 MB、展開すると数 GB）です。Worker では処理しません。Node の取り込みスクリプトが、bulk-data の `jsonl_download_uri` を gzip のままストリームで読み、`oracle_id` ごとに1件へマージして D1 に書きます。リクエストには `User-Agent` と `Accept` を付け、バルクの一覧とファイル本体の2回だけ呼びます。
-
-画像は Scryfall の画像 CDN の URL をそのまま保存します。検索時に Scryfall API は呼びません。
-
-### 1件のまとめ方
-
-- 同じ `oracle_id` の再録は1行です。本文（英語名、タイプ、マナコスト、色、レアリティ、セット、画像）は `released_at` が一番新しい印刷です。同じ日付なら英語を優先し、それでも同じなら画像がある方、次に Scryfall の `id` が大きい方です。
-- 日本語名は `lang = ja` のうち `released_at` が一番新しい印刷の `printed_name` です。英語の最新版より古くても使います。無いときは null です。
-- 両面カードの画像は `card_faces` の表と裏です。検索テキストには英語名、各面の名前、日本語名を正規化して入れます。
-- `reversible_card` はカード全体の `oracle_id` が無いので、表面の `oracle_id` をキーにします。
-- 入れる layout は `normal`、`split`、`flip`、`transform`、`modal_dfc`、`meld`、`leveler`、`class`、`saga`、`adventure`、`mutate`、`prototype`、`battle`、`case`、`reversible_card`、`augment`、`host` です。
-- 外すものはトークン（`token`、`double_faced_token`）、アートカード（`art_series`）、紋章（`emblem`）、次元（`planar`）、策略（`scheme`）、ヴァンガード（`vanguard`）、`digital: true`、`games` に `paper` が無い印刷、`oracle_id` が無いカードです。一覧に無い layout も、足すまでは入りません。
-
-### 検索
-
-英語名と日本語名の部分一致です。大文字小文字、ひらがなとカタカナ、全角と半角を区別しません。長音（ー）と中黒（・）の有無も無視します。正規化は `shared/search-text.ts` の1関数で、取り込み時の列とクエリの両方に使います。
-
-`GET /api/cards/search?q=` は最大30件（`limit` は50まで）です。2文字未満は検索しません。画面の入力は 300ms 待ってから送ります。`GET /api/cards/meta` が更新日時を返し、画面のフッターに「カードデータ更新日」として出します。
-
-索引は FTS5 の trigram です。`LIKE '%語%'` は通常の B-tree を使えないので、`name_search` に二次索引は付けていません。2文字の検索は、取り込み時に各バイグラムへ印を足して trigram に乗せています。FTS の `LIKE` には `ESCAPE` を付けません。付けると trigram 索引が使われず、仮想表を読みます。パターンに入った `%`、`_`、`\` は除きます。
-
-デッキリストの照合も同じ FTS 索引です。英語名、各面の名前、日本語名は取り込み時に `name_index` へ入っています。カード表への `LIKE '% // 名前'` は使いません。照合する名前は、重複を除いて 80 種類までです。プール画像は `oracle_id` の B-tree 索引で読みます。
+まとめ方、検索、取り込みの書き込み量は [docs/card-search.md](docs/card-search.md) にあります。
 
 ### データベースを作る
 
-このリポジトリからは Cloudflare 上のデータベースを作れません。次を手元で実行します。
+Cloudflare 上のデータベースは、自分のアカウントに作ります。リポジトリに入っている `database_id` は、自分の値に置き換えてから `--remote` を実行します。
 
-1. データベースを作ります。
+1. データベースを作ります。すでに自分のデータベースがあるときは、作り直さずに、その `database_id` を次の手順で使います。
 
    ```bash
    vp exec wrangler d1 create mtg-draft
    ```
 
-2. `database_id` は `wrangler.jsonc` の `d1_databases` と `previews.d1_databases` の両方に入っています。バインディング名は `DB` です。プレビューも同じ本番 DB を読みます。検索ルートは `SELECT` だけです。`remote` は付けていません。付けると `vp run dev` が本番 D1 を読みます。データベースを作り直したときは、両方の id を新しい値に揃えます。
+2. 自分の `database_id` を、`wrangler.jsonc` の `d1_databases` と `previews.d1_databases` の両方へ書き、いま入っている値と置き換えます。二つの値は同じにします。バインディング名は `DB` です。`remote` は付けません。付けると `vp run dev` が、その `database_id` の D1 を読みます。
 
 3. マイグレーションを本番に適用します。
 
@@ -300,17 +277,6 @@ vp run dev
 
 取り込みは公開中の表を直接書き換えません。`cards_a` と `cards_b` のうち、いま検索が読んでいない側へ差分を書き、最後に `card_meta.active_slot` を1行更新します。途中で失敗しても検索は前のスロットのままです。同じスロットへの再実行は、内容ハッシュが違う行だけを更新するので続きから入れます。
 
-書き込みの目安（紙のカード約3万件、FTS5 の docsize を1カード1行と数えた場合）:
-
-- 空のスロットへの初回投入は、本体と FTS の docsize でおよそ6〜8万行です。`oracle_id` の索引があるときは、カード1件につき索引へも1行書くので、およそ9〜11万行になります。D1 無料枠は1日10万行の書き込みです。
-- 反対側が空の2回目も同程度です。同じ日にフル投入を2回走らせると枠を超えることがあります。超えても公開スロットは切り替わりません。翌日に再実行すると差分の続きから入ります。
-- すでにカードが入っているスロットへ `oracle_id` の索引を足す書き込みは、そのスロットのカード件数です。両方に約3万件あるときは約6万行です。同じ日に空のスロットへ全件を入れると、枠を超えることがあります。索引を足す日は、全件の取り込みを重ねないでください。
-- 3回目以降は、反対側に前回の世代が残っているので変わったカードだけです。通常の月は数千行以下です。索引の更新も、変わったカードの分だけです。
-- 2スロットと FTS 索引、`oracle_id` の索引を足してもデータベースは数十 MB で、無料枠の1データベース 500 MB に収まります。
-- 検索とデッキリストの照合は FTS 索引経由です。プール画像は `oracle_id` の索引経由です。検索結果は30件、入力は 300ms デバウンスです。2文字のごく一般的な断片はヒット数が多く、並べ替えのためそのヒットを読みます。
-
-取り込みログの `rows_written` が、その実行で D1 が数えた書き込みです。
-
 ## 呼び出しの上限
 
 `/api/*` は Workers の [Rate Limiting バインディング](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/) で、`CF-Connecting-IP` ごとに回数を見ます。公式ドキュメントに有料プランの条件はなく、バインディング自体の追加料金はありません。数えるのは Workers のリクエストと CPU 時間です。期間に使える値は 10 秒か 60 秒で、ここでは 60 秒です。回数は Cloudflare のロケーションごとの概算で、ロケーションをまたいだ厳密な合計にはなりません。
@@ -328,19 +294,19 @@ vp run dev
 
 `POST /api/*` は `Origin` を見ます。次を通し、それ以外は 403（`forbidden_origin`）です。
 
-- `https://draft.shade4827.net`
+- `shared/site.ts` の `site.url`。自分のドメインで公開するときは、この値をそのドメインにします
 - `http://localhost`、`http://127.0.0.1`、`http://[::1]`（ポートは問わない）
 - `https://*.workers.dev`（プレビュー）
 
 `Origin` が無いリクエストはブラウザ以外なので通します。`Sec-Fetch-Site: cross-site` は拒否します。`curl` の例は `Origin` なしのまま使えます。
 
-ダッシュボードでレート制限ルールを足す必要はありません。`wrangler.jsonc` の `ratelimits` が、デプロイ時にバインディングになります。プレビューは継承しないので、`previews.ratelimits` にも同じものを書いてあります。`namespace_id` の `51001` と `51002` は、この Cloudflare アカウントの中で一意にしてください。ほかの Worker と同じ値だと、カウンタを共有します。
+ダッシュボードでレート制限ルールを足す必要はありません。`wrangler.jsonc` の `ratelimits` が、デプロイ時にバインディングになります。プレビューは継承しないので、`previews.ratelimits` にも同じものを書いてあります。`namespace_id` は、自分の Cloudflare アカウントの中で一意な正の整数です。API 用と部屋の作成用で別の値にします。リポジトリにある値は `51001` と `51002` です。自分のアカウントのほかの Worker が同じ値を使っていなければ、そのままで構いません。同じ値だとカウンタを共有します。本番と `previews.ratelimits` は同じ値にします。
 
 デッキリストが 80 種類を超えると、画面は「一度に読み取れるカード名は80種類までです。」と出します。API は HTTP 400、`invalid_body` です。
 
 ## デプロイ
 
-このリポジトリからはまだデプロイしていません。手順は次のとおりです。
+自分の Cloudflare アカウントへ出す手順です。カードデータ用の D1 は、先に「データベースを作る」で自分の `database_id` に置き換えておきます。
 
 1. Cloudflare にログインします。
 
@@ -358,9 +324,11 @@ vp run dev
 
    Worker 名は `mtg-draft` です。`deploy` は `nuxt build` のあと `wrangler deploy --config .output/server/wrangler.json` を実行します。
 
-3. カスタムドメイン `draft.shade4827.net` を、Cloudflare ダッシュボードでこの Worker に付けます（Workers → `mtg-draft` → ドメインとルート）。`wrangler.jsonc` の `routes` はコメントのままです。ダッシュボードでルートを作ったあと、コメントを外して宣言することもできます。
+3. 自分のドメインをこの Worker に付けるときは、Cloudflare ダッシュボードの Workers → `mtg-draft` → ドメインとルートを使います。`wrangler.jsonc` の `routes` はコメントのままです。ダッシュボードでルートを作ったあと、コメントを外し、パターンを自分のドメインに書き換えて宣言することもできます。
 
-プルリクエストのプレビュー（Workers Builds の Preview URL）には `wrangler.jsonc` の `previews` が必要です。D1 は本番と同じ `database_id` を読んでいます。Durable Object のバインディング `ROOMS` は、本番と `previews.durable_objects.bindings` の両方にあります。クラスと migrations はトップレベルです。本番ルート `draft.shade4827.net` はプレビューに付きません。
+4. 自分のドメインで公開するときは、`shared/site.ts` の `host` と `url` をそのドメインにします。ページの URL と、`POST /api/*` が許可する `Origin` は、この `url` を使います。
+
+プルリクエストのプレビュー（Workers Builds の Preview URL）には `wrangler.jsonc` の `previews` が必要です。D1 は、上で置き換えた自分の `database_id` を本番とプレビューの両方に書きます。Durable Object のバインディング `ROOMS` は、本番と `previews.durable_objects.bindings` の両方にあります。クラスと migrations はトップレベルです。本番のカスタムドメインはプレビューに付きません。回数制限の `namespace_id` も、本番と `previews.ratelimits` で同じ自分の値にします。
 
 補足:
 
@@ -368,16 +336,6 @@ vp run dev
 - nitropack 2.12 以降は開発時の Cloudflare エミュレーションを内蔵しています。`nitro-cloudflare-dev` は入れないでください。
 - D1 バインディング `DB` は `event.context.cloudflare.env.DB` で読みます。検索ルートは `SELECT` だけを実行します。ルームのバインディング `ROOMS` は `event.context.cloudflare.env.ROOMS` で読みます。卓の状態は D1 には書きません。
 - 秘密値は `.dev.vars`（gitignore 済み）に置き、`vp run cf-typegen`（`wrangler types`）で型を更新します。
-
-## ロードマップ
-
-1. **基盤**。Nuxt、TypeScript、Vite+、Cloudflare Workers 向けの Nitro 設定、トップページ。
-2. **Scryfall Bulk Data によるカード検索。** 実装済み。ライブ API は取り込まず、All Cards を D1 に載せて検索する。詳細は「カード検索」。
-3. **Durable Objects のルームとピック / パス同期。** 作成、参加、席順、パック登録、ピックとパス、再接続まで実装済み。仕様は [docs/draft-room.md](docs/draft-room.md)。1 ルーム = 1 つの Durable Object。
-4. **ドラフト状態の永続化と Hibernation。** 実装済み。進行状態は SQLite から戻り、再接続では行を更新しない。終わった卓と放置された卓はアラームでストレージを消す。期間は [docs/draft-room.md](docs/draft-room.md) の「実装で置いたこと」。
-5. **UI の仕上げ。** カードグリッド、タイマー、座席など。
-
-後回しにするもの: OCR、デジタルパック生成、本格的な認証、Socket.IO。ホスティングの第一候補は Cloudflare Workers のままです。
 
 ## 貢献
 
@@ -390,4 +348,8 @@ vp run dev
 
 ロックファイル、生成された型、スキャフォールドが置いた定型のコメントは、そのままで構いません。識別子、コマンド、パッケージ名、設定キーは英語のままです。
 
-同じ規則を `AGENTS.md` と `.cursor/rules/language.mdc`（常時適用）に置いてあります。変更前に `vp check` と `vp test` を通してください。
+変更前に `vp check` と `vp test` を通してください。
+
+## ライセンス
+
+このリポジトリのコードは [MIT License](LICENSE) です。カードの名前や画像、同梱しているライブラリは対象外です。それらについては [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) を見てください。
