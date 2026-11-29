@@ -19,6 +19,7 @@ import TriangleAlert from "lucide-vue-next/dist/esm/icons/triangle-alert";
 import Info from "lucide-vue-next/dist/esm/icons/info";
 import Pencil from "lucide-vue-next/dist/esm/icons/pencil";
 import Orbit from "lucide-vue-next/dist/esm/icons/orbit";
+import Eye from "lucide-vue-next/dist/esm/icons/eye";
 
 const icons = {
   plus: Plus,
@@ -39,6 +40,7 @@ const icons = {
   info: Info,
   pencil: Pencil,
   orbit: Orbit,
+  eye: Eye,
 } satisfies Record<string, FunctionalComponent<LucideProps>>;
 
 export type IconName = keyof typeof icons;

@@ -1,5 +1,5 @@
 import type { H3Event } from "h3";
-import type { CardSummary } from "#shared/cards";
+import type { CardDetail, CardSummary } from "#shared/cards";
 
 interface D1Result<T> {
   results?: T[];
@@ -71,6 +71,34 @@ export function mapCardRow(row: CardRow): CardSummary {
     imageSmall: textOrNull(row.image_small),
     imageNormal: textOrNull(row.image_normal),
     imageSmallBack: textOrNull(row.image_small_back),
+    imageNormalBack: textOrNull(row.image_normal_back),
+  };
+}
+
+export interface CardDetailRow {
+  oracle_id: unknown;
+  name_en: unknown;
+  name_ja: unknown;
+  type_line: unknown;
+  mana_cost: unknown;
+  colors: unknown;
+  rarity: unknown;
+  released_at: unknown;
+  image_normal: unknown;
+  image_normal_back: unknown;
+}
+
+export function mapCardDetail(row: CardDetailRow): CardDetail {
+  return {
+    oracleId: textOrNull(row.oracle_id) ?? "",
+    nameEn: textOrNull(row.name_en) ?? "",
+    nameJa: textOrNull(row.name_ja),
+    typeLine: textOrNull(row.type_line) ?? "",
+    manaCost: textOrNull(row.mana_cost),
+    colors: parseColors(row.colors),
+    rarity: textOrNull(row.rarity) ?? "",
+    releasedAt: textOrNull(row.released_at) ?? "",
+    imageNormal: textOrNull(row.image_normal),
     imageNormalBack: textOrNull(row.image_normal_back),
   };
 }

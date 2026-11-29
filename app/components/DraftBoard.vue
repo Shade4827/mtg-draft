@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import type {
+  CardDetail,
+  CardDetailResponse,
   CardSearchResponse,
   CardSummary,
   DeckListLookupResponse,
   PoolArtResponse,
 } from "#shared/cards";
+import { CARD_DETAIL_MAX_IDS } from "#shared/card-detail-query";
 import {
   DECK_LIST_MAX_CARDS,
   DECK_LIST_MAX_LOOKUP,
@@ -19,6 +22,7 @@ import {
   type PoolCardArt,
 } from "#shared/deck-list";
 import type { DraftPublicView, PhysicalCard, YourDraftView } from "#shared/draft-room";
+import { detailCacheUpdates, detailRequestIds, type OpenCardDetail } from "../display/card-detail";
 import {
   cardSearchError,
   deckListLookupError,
@@ -57,6 +61,9 @@ const listOpen = ref(false);
 const poolArt = ref<PoolCardArt[]>([]);
 const poolArtBusy = ref(false);
 const poolArtError = ref("");
+// 同じ oracle_id の結果は、この画面を開いている間は取り直さない。
+const detailCache = new Map<string, CardDetail | null>();
+const cardDetail = ref<OpenCardDetail | null>(null);
 
 let timer: ReturnType<typeof setTimeout> | undefined;
 let controller: AbortController | undefined;
@@ -64,6 +71,9 @@ let lookupAbort: AbortController | undefined;
 let lookupSeq = 0;
 let artAbort: AbortController | undefined;
 let artSeq = 0;
+let detailAbort: AbortController | undefined;
+let detailSeq = 0;
+let detailInflight = new Set<string>();
 
 watch(
   () => props.you.packs,
@@ -105,6 +115,15 @@ watch(
   { immediate: true },
 );
 
+watch(
+  () => props.you.hand.map((card) => card.cardId).join("\n"),
+  () => {
+    const open = cardDetail.value;
+    if (!open) return;
+    if (!props.you.hand.some((card) => card.cardId === open.cardId)) cardDetail.value = null;
+  },
+);
+
 watch(query, (value) => {
   if (timer) clearTimeout(timer);
   controller?.abort();
@@ -124,6 +143,8 @@ onUnmounted(() => {
   controller?.abort();
   lookupAbort?.abort();
   artAbort?.abort();
+  detailSeq += 1;
+  detailAbort?.abort();
 });
 
 async function loadPoolArt(seq: number, oracleIds: string[]): Promise<void> {
@@ -264,6 +285,83 @@ async function resolveList(): Promise<void> {
   }
 }
 
+function openCardDetail(cardId: string): void {
+  const card = props.you.hand.find((item) => item.cardId === cardId);
+  if (!card) return;
+  if (!isPoolOracleId(card.oracleId)) {
+    cardDetail.value = { cardId, status: "missing", detail: null };
+    return;
+  }
+  if (detailCache.has(card.oracleId)) {
+    cardDetail.value = detailFromCache(cardId, detailCache.get(card.oracleId) ?? null);
+    return;
+  }
+  cardDetail.value = { cardId, status: "loading", detail: null };
+  if (detailInflight.has(card.oracleId)) return;
+  const ids = detailRequestIds(
+    props.you.hand.map((item) => item.oracleId),
+    card.oracleId,
+    new Set(detailCache.keys()),
+    CARD_DETAIL_MAX_IDS,
+  );
+  if (ids.length === 0) {
+    cardDetail.value = { cardId, status: "missing", detail: null };
+    return;
+  }
+  void loadCardDetails(ids);
+}
+
+function closeCardDetail(): void {
+  cardDetail.value = null;
+}
+
+function detailFromCache(cardId: string, stored: CardDetail | null): OpenCardDetail {
+  if (stored) return { cardId, status: "ready", detail: stored };
+  return { cardId, status: "missing", detail: null };
+}
+
+async function loadCardDetails(ids: string[]): Promise<void> {
+  const seq = (detailSeq += 1);
+  detailAbort?.abort();
+  const current = new AbortController();
+  detailAbort = current;
+  detailInflight = new Set(ids);
+  try {
+    const response = await $fetch<CardDetailResponse>("/api/cards/detail", {
+      method: "POST",
+      body: { oracleIds: ids },
+      signal: current.signal,
+    });
+    if (seq !== detailSeq) return;
+    if (!response || !Array.isArray(response.cards)) throw new Error("invalid_response");
+    for (const update of detailCacheUpdates(ids, response.cards)) {
+      detailCache.set(update.oracleId, update.card);
+    }
+    publishOpenDetail();
+  } catch (error) {
+    if (seq !== detailSeq || isAbort(error)) return;
+    const open = cardDetail.value;
+    if (!open || open.status !== "loading") return;
+    const waiting = props.you.hand.find((item) => item.cardId === open.cardId);
+    if (!waiting || !ids.includes(waiting.oracleId)) return;
+    cardDetail.value = { cardId: open.cardId, status: "error", detail: null };
+  } finally {
+    if (seq === detailSeq) detailInflight = new Set();
+  }
+}
+
+function publishOpenDetail(): void {
+  const open = cardDetail.value;
+  if (!open || open.status !== "loading") return;
+  const card = props.you.hand.find((item) => item.cardId === open.cardId);
+  if (!card || !detailCache.has(card.oracleId)) return;
+  cardDetail.value = detailFromCache(open.cardId, detailCache.get(card.oracleId) ?? null);
+}
+
+function isAbort(error: unknown): boolean {
+  return error instanceof Error && error.name === "AbortError";
+}
+
 function savePack(): void {
   if (editor.value.length === 0) return;
   pendingSave.value = true;
@@ -297,6 +395,7 @@ function savePack(): void {
     :pool-art="poolArt"
     :pool-art-busy="poolArtBusy"
     :pool-art-error="poolArtError"
+    :card-detail="cardDetail"
     @update:query="query = $event"
     @update:deck-list-text="deckListText = $event"
     @update:list-open="listOpen = $event"
@@ -306,5 +405,7 @@ function savePack(): void {
     @save="savePack"
     @resolve-deck-list="void resolveList()"
     @command="emit('command', $event)"
+    @open-detail="openCardDetail"
+    @close-detail="closeCardDetail"
   />
 </template>

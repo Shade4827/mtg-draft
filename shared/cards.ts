@@ -36,3 +36,20 @@ export interface DeckListLookupResponse {
 export interface PoolArtResponse {
   cards: PoolCardArt[];
 }
+
+export interface CardDetail {
+  oracleId: string;
+  nameEn: string;
+  nameJa: string | null;
+  typeLine: string;
+  manaCost: string | null;
+  colors: string[];
+  rarity: string;
+  releasedAt: string;
+  imageNormal: string | null;
+  imageNormalBack: string | null;
+}
+
+export interface CardDetailResponse {
+  cards: CardDetail[];
+}
