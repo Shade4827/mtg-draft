@@ -63,6 +63,8 @@ export function thirdPartyLicensesMarkdown(): string {
     "",
     `${site.name} がブラウザに配信する外部の素材とライブラリです。`,
     "",
+    "このリポジトリのコードは MIT License（`LICENSE`）です。対象はこのリポジトリのコードだけで、カードの名前や画像など、第三者が権利を持つものは含みません。",
+    "",
     "## カードデータとファンコンテンツ",
     "",
     `カード名と画像は Scryfall（${scryfallUrl}）を使っています。`,
