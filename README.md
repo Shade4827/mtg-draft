@@ -2,9 +2,9 @@
 
 友人同士でマジック：ザ・ギャザリングのブースタードラフトを進める Web アプリです。パックは実物を使い、アプリはデジタルパックを作りません。各自が手元のカードを登録し、ピックとパスをリアルタイムで同期します。プールの履歴も残します。
 
-公開先は Cloudflare Workers 上の [draft.shade4827.net](https://draft.shade4827.net) です。個人サイト [shade4827.net](https://github.com/Shade4827/shade4827.net) とは別の Worker にします。
+公開中のサイトは [draft.shade4827.net](https://draft.shade4827.net) です。
 
-いま入っているのは **ステップ 1（基盤）**、**ステップ 2（カード検索）**、ルームの作成・参加・席順、パック登録とピック・パス、ドラフト状態の永続化と期限後の削除、それに終了後のプール保存です。トップページからルームを作れます。カード検索はパック登録の中で使います。疎通確認用の `GET /api/health` もあります。仕様は [docs/draft-room.md](docs/draft-room.md) です。
+ルームの作成と参加、席順、パック登録、ピックとパス、ドラフト状態の保存と期限後の削除、終了後のプール保存ができます。トップページからルームを作れます。カード検索はパック登録の中で使います。疎通確認用の `GET /api/health` もあります。仕様は [docs/draft-room.md](docs/draft-room.md) です。
 
 ## 技術スタック
 
@@ -20,7 +20,7 @@ Vite+ は Vite 8 / Rolldown を Nuxt のバンドラとして使います。Nuxt
 
 ## 前提
 
-- Node.js 26（Active LTS、コードネーム Lithium）。版の正はルートの `.node-version`（中身はメジャーの `26`）です。パッチは各ツールが 26 系の最新を取ります。`package.json` の `engines.node` は `>=26` で、26 未満を入れない下限です。GitHub Actions の `actions/setup-node` は `node-version-file: .node-version` でこのファイルを読みます。Vite+ は `.node-version`、`devEngines.runtime`、`engines.node`、`.nvmrc` の順に見るので、このリポジトリでは `.node-version` が先に当たります。`devEngines.runtime` は置かず、Node.js の取得は Vite+ と Actions に任せます。
+- Node.js 26（Active LTS、コードネーム Lithium）。版の正はルートの `.node-version`（中身はメジャーの `26`）です。パッチは各ツールが 26 系の最新を取ります。`package.json` の `engines.node` は `>=26` で、26 未満を入れない下限です。GitHub Actions も `.node-version` を読みます。
 - pnpm 12.18.0。`package.json` の `packageManager` で固定しています。普段は `vp` がこの版を取得するので、pnpm を別に入れる必要はありません。
 - Vite+ の `vp` コマンド。プロジェクトの devDependency `vite-plus` がローカルの `vp` を提供します。グローバルに入れておくと、どのディレクトリからでも同じコマンド名で呼べます。依存関係の追加や削除も `vp add` と `vp remove` を使います。
 
@@ -217,9 +217,7 @@ vite.config.ts       Vite+ のフォーマット、リント、テスト。ア�
 pnpm-workspace.yaml  pnpm の overrides と allowBuilds
 pnpm-lock.yaml       pnpm のロックファイル
 .node-version        Node.js の版。メジャーの 26。GitHub Actions と Vite+ が読む
-wrangler.jsonc       Worker 名、D1、Durable Object のバインディング、compatibility_date。main と assets は書かない
-AGENTS.md            エージェント向けの言語規則とコマンド
-.cursor/rules/       Cursor に常時適用する言語規則
+wrangler.jsonc       Worker 名、D1、Durable Object、回数制限、compatibility_date。main と assets は書かない
 ```
 
 生成物の `.nuxt/`、`.output/`、`.wrangler/`、`storybook-static/` はコミットしません。
@@ -251,15 +249,15 @@ AGENTS.md            エージェント向けの言語規則とコマンド
 
 ### データベースを作る
 
-このリポジトリからは Cloudflare 上のデータベースを作れません。次を手元で実行します。
+Cloudflare 上のデータベースは、自分のアカウントに作ります。リポジトリに入っている `database_id` は、自分の値に置き換えてから `--remote` を実行します。
 
-1. データベースを作ります。
+1. データベースを作ります。すでに自分のデータベースがあるときは、作り直さずに、その `database_id` を次の手順で使います。
 
    ```bash
    vp exec wrangler d1 create mtg-draft
    ```
 
-2. `database_id` は `wrangler.jsonc` の `d1_databases` と `previews.d1_databases` の両方に入っています。バインディング名は `DB` です。プレビューも同じ本番 DB を読みます。検索ルートは `SELECT` だけです。`remote` は付けていません。付けると `vp run dev` が本番 D1 を読みます。データベースを作り直したときは、両方の id を新しい値に揃えます。
+2. 自分の `database_id` を、`wrangler.jsonc` の `d1_databases` と `previews.d1_databases` の両方へ書き、いま入っている値と置き換えます。二つの値は同じにします。バインディング名は `DB` です。`remote` は付けません。付けると `vp run dev` が、その `database_id` の D1 を読みます。
 
 3. マイグレーションを本番に適用します。
 
@@ -328,19 +326,19 @@ vp run dev
 
 `POST /api/*` は `Origin` を見ます。次を通し、それ以外は 403（`forbidden_origin`）です。
 
-- `https://draft.shade4827.net`
+- `shared/site.ts` の `site.url`。自分のドメインで公開するときは、この値をそのドメインにします
 - `http://localhost`、`http://127.0.0.1`、`http://[::1]`（ポートは問わない）
 - `https://*.workers.dev`（プレビュー）
 
 `Origin` が無いリクエストはブラウザ以外なので通します。`Sec-Fetch-Site: cross-site` は拒否します。`curl` の例は `Origin` なしのまま使えます。
 
-ダッシュボードでレート制限ルールを足す必要はありません。`wrangler.jsonc` の `ratelimits` が、デプロイ時にバインディングになります。プレビューは継承しないので、`previews.ratelimits` にも同じものを書いてあります。`namespace_id` の `51001` と `51002` は、この Cloudflare アカウントの中で一意にしてください。ほかの Worker と同じ値だと、カウンタを共有します。
+ダッシュボードでレート制限ルールを足す必要はありません。`wrangler.jsonc` の `ratelimits` が、デプロイ時にバインディングになります。プレビューは継承しないので、`previews.ratelimits` にも同じものを書いてあります。`namespace_id` は、自分の Cloudflare アカウントの中で一意な正の整数です。API 用と部屋の作成用で別の値にします。リポジトリにある値は `51001` と `51002` です。自分のアカウントのほかの Worker が同じ値を使っていなければ、そのままで構いません。同じ値だとカウンタを共有します。本番と `previews.ratelimits` は同じ値にします。
 
 デッキリストが 80 種類を超えると、画面は「一度に読み取れるカード名は80種類までです。」と出します。API は HTTP 400、`invalid_body` です。
 
 ## デプロイ
 
-このリポジトリからはまだデプロイしていません。手順は次のとおりです。
+自分の Cloudflare アカウントへ出す手順です。カードデータ用の D1 は、先に「データベースを作る」で自分の `database_id` に置き換えておきます。
 
 1. Cloudflare にログインします。
 
@@ -358,9 +356,11 @@ vp run dev
 
    Worker 名は `mtg-draft` です。`deploy` は `nuxt build` のあと `wrangler deploy --config .output/server/wrangler.json` を実行します。
 
-3. カスタムドメイン `draft.shade4827.net` を、Cloudflare ダッシュボードでこの Worker に付けます（Workers → `mtg-draft` → ドメインとルート）。`wrangler.jsonc` の `routes` はコメントのままです。ダッシュボードでルートを作ったあと、コメントを外して宣言することもできます。
+3. 自分のドメインをこの Worker に付けるときは、Cloudflare ダッシュボードの Workers → `mtg-draft` → ドメインとルートを使います。`wrangler.jsonc` の `routes` はコメントのままです。ダッシュボードでルートを作ったあと、コメントを外し、パターンを自分のドメインに書き換えて宣言することもできます。
 
-プルリクエストのプレビュー（Workers Builds の Preview URL）には `wrangler.jsonc` の `previews` が必要です。D1 は本番と同じ `database_id` を読んでいます。Durable Object のバインディング `ROOMS` は、本番と `previews.durable_objects.bindings` の両方にあります。クラスと migrations はトップレベルです。本番ルート `draft.shade4827.net` はプレビューに付きません。
+4. 自分のドメインで公開するときは、`shared/site.ts` の `host` と `url` をそのドメインにします。ページの URL と、`POST /api/*` が許可する `Origin` は、この `url` を使います。
+
+プルリクエストのプレビュー（Workers Builds の Preview URL）には `wrangler.jsonc` の `previews` が必要です。D1 は、上で置き換えた自分の `database_id` を本番とプレビューの両方に書きます。Durable Object のバインディング `ROOMS` は、本番と `previews.durable_objects.bindings` の両方にあります。クラスと migrations はトップレベルです。本番のカスタムドメインはプレビューに付きません。回数制限の `namespace_id` も、本番と `previews.ratelimits` で同じ自分の値にします。
 
 補足:
 
@@ -369,15 +369,12 @@ vp run dev
 - D1 バインディング `DB` は `event.context.cloudflare.env.DB` で読みます。検索ルートは `SELECT` だけを実行します。ルームのバインディング `ROOMS` は `event.context.cloudflare.env.ROOMS` で読みます。卓の状態は D1 には書きません。
 - 秘密値は `.dev.vars`（gitignore 済み）に置き、`vp run cf-typegen`（`wrangler types`）で型を更新します。
 
-## ロードマップ
+## これから
 
-1. **基盤**。Nuxt、TypeScript、Vite+、Cloudflare Workers 向けの Nitro 設定、トップページ。
-2. **Scryfall Bulk Data によるカード検索。** 実装済み。ライブ API は取り込まず、All Cards を D1 に載せて検索する。詳細は「カード検索」。
-3. **Durable Objects のルームとピック / パス同期。** 作成、参加、席順、パック登録、ピックとパス、再接続まで実装済み。仕様は [docs/draft-room.md](docs/draft-room.md)。1 ルーム = 1 つの Durable Object。
-4. **ドラフト状態の永続化と Hibernation。** 実装済み。進行状態は SQLite から戻り、再接続では行を更新しない。終わった卓と放置された卓はアラームでストレージを消す。期間は [docs/draft-room.md](docs/draft-room.md) の「実装で置いたこと」。
-5. **UI の仕上げ。** カードグリッド、タイマー、座席など。
+まだ入っていないものは次です。
 
-後回しにするもの: OCR、デジタルパック生成、本格的な認証、Socket.IO。ホスティングの第一候補は Cloudflare Workers のままです。
+- UI の仕上げ。カードグリッド、タイマー、座席など。
+- 後回しにするもの: OCR、デジタルパック生成、本格的な認証、Socket.IO。
 
 ## 貢献
 
@@ -390,4 +387,8 @@ vp run dev
 
 ロックファイル、生成された型、スキャフォールドが置いた定型のコメントは、そのままで構いません。識別子、コマンド、パッケージ名、設定キーは英語のままです。
 
-同じ規則を `AGENTS.md` と `.cursor/rules/language.mdc`（常時適用）に置いてあります。変更前に `vp check` と `vp test` を通してください。
+変更前に `vp check` と `vp test` を通してください。
+
+## ライセンス
+
+このリポジトリのコードは [MIT License](LICENSE) です。カードの名前や画像、同梱しているライブラリは対象外です。それらについては [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) を見てください。
