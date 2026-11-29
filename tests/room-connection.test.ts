@@ -12,18 +12,17 @@ import {
   type RoomConnectionState,
 } from "../shared/room-connection";
 
-const hostId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-
 function view(): RoomView {
   return {
     phase: "started",
-    hostParticipantId: hostId,
+    youAreHost: true,
     participants: [
       {
-        participantId: hostId,
+        publicId: "11111111-1111-4111-8111-111111111111",
         displayName: "ホスト",
         seat: 1,
         isHost: true,
+        isYou: true,
         waiting: false,
         picking: true,
         registered: false,
@@ -58,7 +57,6 @@ describe("ルーム画面の接続", () => {
     const next = applyRoomServerEvent(
       { ...connected(), presence: "reconnecting", pendingName: "ホスト" },
       { type: "state", room: view() },
-      hostId,
     );
     expect(next.presence).toBe("in_room");
     expect(next.pendingName).toBeNull();
@@ -67,7 +65,7 @@ describe("ルーム画面の接続", () => {
   });
 
   it("在室中に卓が消えても、古い卓は残さず再接続を止める", () => {
-    const next = applyRoomServerEvent(connected(), { type: "error", code: "room_gone" }, hostId);
+    const next = applyRoomServerEvent(connected(), { type: "error", code: "room_gone" });
     expect(next.presence).toBe("room_gone");
     expect(next.room).toBeNull();
     expect(next.stopped).toBe(true);
@@ -75,7 +73,7 @@ describe("ルーム画面の接続", () => {
   });
 
   it("退室は追い出しと分け、画面のエラーには重ねない", () => {
-    const next = applyRoomServerEvent(connected(), { type: "left" }, hostId);
+    const next = applyRoomServerEvent(connected(), { type: "left" });
     expect(next.presence).toBe("left");
     expect(next.room).toBeNull();
     expect(next.stopped).toBe(true);
@@ -85,18 +83,18 @@ describe("ルーム画面の接続", () => {
   });
 
   it("在室中の操作エラーでは卓を消さない", () => {
-    const next = applyRoomServerEvent(connected(), { type: "error", code: "invalid_card" }, hostId);
+    const next = applyRoomServerEvent(connected(), { type: "error", code: "invalid_card" });
     expect(next.presence).toBe("in_room");
-    expect(next.room?.hostParticipantId).toBe(hostId);
+    expect(next.room?.youAreHost).toBe(true);
     expect(next.stopped).toBe(false);
   });
 
   it("未参加の満員と開始後は止める", () => {
     const waiting: RoomConnectionState = { ...connected(), presence: "connecting", room: null };
-    const full = applyRoomServerEvent(waiting, { type: "error", code: "room_full" }, hostId);
+    const full = applyRoomServerEvent(waiting, { type: "error", code: "room_full" });
     expect(full.presence).toBe("room_full");
     expect(full.stopped).toBe(true);
-    const started = applyRoomServerEvent(waiting, { type: "error", code: "room_started" }, hostId);
+    const started = applyRoomServerEvent(waiting, { type: "error", code: "room_started" });
     expect(started.presence).toBe("room_started");
     expect(started.stopped).toBe(true);
   });

@@ -13,7 +13,7 @@ export function roomStory(
   confirmLeave = false,
 ): StoryObj {
   const room: RoomScreenProps = {
-    ...roomProps(state, scene.participantId, copied),
+    ...roomProps(state, copied),
     confirmLeave,
   };
   const board: DraftBoardViewProps | null = state.room ? scene.board : null;

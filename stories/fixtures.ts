@@ -173,15 +173,17 @@ export interface Scene {
 
 function person(
   index: number,
+  viewerId: string,
   flags: Partial<Pick<RoomParticipantView, "seat" | "waiting" | "picking" | "registered">>,
 ): RoomParticipantView {
   const entry = roster[index];
   if (!entry) throw new Error("roster");
   return {
-    participantId: entry.participantId,
+    publicId: entry.participantId,
     displayName: entry.displayName,
     seat: flags.seat ?? null,
     isHost: entry.participantId === IDS.host,
+    isYou: entry.participantId === viewerId,
     waiting: flags.waiting ?? false,
     picking: flags.picking ?? false,
     registered: flags.registered ?? false,
@@ -193,8 +195,8 @@ export function lobby(count: 1 | 2 | 3 | 4, viewerId: string): Scene {
     participantId: viewerId,
     room: {
       phase: "lobby",
-      hostParticipantId: IDS.host,
-      participants: roster.slice(0, count).map((_, index) => person(index, {})),
+      youAreHost: viewerId === IDS.host,
+      participants: roster.slice(0, count).map((_, index) => person(index, viewerId, {})),
       draft: null,
       you: null,
     },
@@ -268,9 +270,9 @@ export function draftScene(input: {
     participantId: input.viewerId,
     room: {
       phase: "started",
-      hostParticipantId: IDS.host,
+      youAreHost: input.viewerId === IDS.host,
       participants: roster.map((entry, index) =>
-        person(index, { seat: index + 1, ...flags[entry.participantId] }),
+        person(index, input.viewerId, { seat: index + 1, ...flags[entry.participantId] }),
       ),
       draft,
       you,
@@ -305,8 +307,8 @@ export function seatsOnly(viewerId: string): Scene {
     participantId: viewerId,
     room: {
       phase: "started",
-      hostParticipantId: IDS.host,
-      participants: roster.map((entry, index) => person(index, { seat: index + 1 })),
+      youAreHost: viewerId === IDS.host,
+      participants: roster.map((_, index) => person(index, viewerId, { seat: index + 1 })),
       draft: null,
       you: null,
     },
@@ -558,9 +560,7 @@ export function blankConnection(): RoomConnectionState {
 }
 
 export function joined(scene: Scene): RoomConnectionState {
-  const self = scene.room.participants.find(
-    (participant) => participant.participantId === scene.participantId,
-  );
+  const self = scene.room.participants.find((participant) => participant.isYou);
   return {
     presence: "in_room",
     room: scene.room,
@@ -572,28 +572,19 @@ export function joined(scene: Scene): RoomConnectionState {
   };
 }
 
-export function roomProps(
-  state: RoomConnectionState,
-  participantId: string,
-  copied = false,
-): RoomScreenProps {
+export function roomProps(state: RoomConnectionState, copied = false): RoomScreenProps {
   return {
     presence: state.presence,
     shareUrl,
     copied,
     nameInput: state.nameInput,
     room: state.room,
-    participantId,
     actionError: state.actionError,
   };
 }
 
-export function afterServer(
-  state: RoomConnectionState,
-  code: RoomErrorCode,
-  participantId: string,
-) {
-  return applyRoomServerEvent(state, { type: "error", code }, participantId);
+export function afterServer(state: RoomConnectionState, code: RoomErrorCode) {
+  return applyRoomServerEvent(state, { type: "error", code });
 }
 
 export function afterClose(state: RoomConnectionState, code: number) {

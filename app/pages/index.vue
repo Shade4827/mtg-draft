@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import type { CardMetaResponse } from "#shared/cards";
 import { normalizeDisplayName } from "#shared/draft-room";
-import { loadParticipantId } from "#shared/participant-id";
+import { loadParticipantId, saveRoomToken } from "#shared/participant-id";
 import { roomErrorMessage } from "#shared/room-connection";
 import HomeScreen from "../components/HomeScreen.vue";
-import { createErrorText } from "../display/home-screen";
+import { createErrorText, createRoomError } from "../display/home-screen";
 
 useSiteHead();
 
@@ -23,10 +23,15 @@ async function createRoom(): Promise<void> {
   creating.value = true;
   createError.value = "";
   try {
-    const result = await $fetch<{ roomId: string }>("/api/rooms", {
+    const result = await $fetch<{ roomId: string; token: string }>("/api/rooms", {
       method: "POST",
       body: { participantId: loadParticipantId(), displayName: name },
     });
+    if (!result.token) {
+      createError.value = createRoomError;
+      return;
+    }
+    saveRoomToken(result.roomId, result.token);
     await navigateTo(`/rooms/${result.roomId}`);
   } catch (error) {
     createError.value = createErrorText(error);

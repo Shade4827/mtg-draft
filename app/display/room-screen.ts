@@ -7,7 +7,6 @@ export interface RoomScreenProps {
   copied: boolean;
   nameInput: string;
   room: RoomView | null;
-  participantId: string;
   actionError: string;
   confirmLeave?: boolean;
 }

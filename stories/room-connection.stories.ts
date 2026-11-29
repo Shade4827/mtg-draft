@@ -57,11 +57,11 @@ export const Invalid = {
 };
 export const NeedName = {
   name: "参加前",
-  ...roomStory(afterServer(fresh, "need_name", IDS.mina), guest),
+  ...roomStory(afterServer(fresh, "need_name"), guest),
 };
 export const RoomGone = {
   name: "期限切れで卓が消えた",
-  ...roomStory(afterServer(playing, "room_gone", IDS.host), table),
+  ...roomStory(afterServer(playing, "room_gone"), table),
 };
 export const ExpiredClose = {
   name: "期限切れの切断",
@@ -69,11 +69,11 @@ export const ExpiredClose = {
 };
 export const RoomStarted = {
   name: "開始後は参加できない",
-  ...roomStory(afterServer(fresh, "room_started", IDS.mina), guest),
+  ...roomStory(afterServer(fresh, "room_started"), guest),
 };
 export const RoomFull = {
   name: "満員",
-  ...roomStory(afterServer(fresh, "room_full", IDS.mina), guest),
+  ...roomStory(afterServer(fresh, "room_full"), guest),
 };
 export const Kicked = {
   name: "追い出された",
@@ -93,60 +93,57 @@ export const LeaveDraft = {
 };
 export const InvalidCard = {
   name: "invalid_card（登録できないカードです。）",
-  ...roomStory(afterServer(playing, "invalid_card", IDS.host), table),
+  ...roomStory(afterServer(playing, "invalid_card"), table),
 };
 export const NeedCountConfirm = {
   name: "need_count_confirm（枚数を確認してください。）",
-  ...roomStory(afterServer(full, "need_count_confirm", IDS.host), lobby(4, IDS.host)),
+  ...roomStory(afterServer(full, "need_count_confirm"), lobby(4, IDS.host)),
 };
 export const NeedSelection = {
   name: "need_selection（カードを選んでください。）",
-  ...roomStory(afterServer(playing, "need_selection", IDS.host), table),
+  ...roomStory(afterServer(playing, "need_selection"), table),
 };
 export const TooManyPacks = {
   name: "too_many_packs（パックは4つまでです。）",
-  ...roomStory(afterServer(playing, "too_many_packs", IDS.host), table),
+  ...roomStory(afterServer(playing, "too_many_packs"), table),
 };
 export const NotHost = {
   name: "not_host（主催者だけができます。）",
-  ...roomStory(afterServer(full, "not_host", IDS.host), lobby(4, IDS.host)),
+  ...roomStory(afterServer(full, "not_host"), lobby(4, IDS.host)),
 };
 export const NotInRoom = {
   name: "not_in_room（この部屋の参加者ではありません。）",
-  ...roomStory(afterServer(full, "not_in_room", IDS.host), lobby(4, IDS.host)),
+  ...roomStory(afterServer(full, "not_in_room"), lobby(4, IDS.host)),
 };
 export const CannotKickHost = {
   name: "cannot_kick_host（主催者は追い出せません。）",
-  ...roomStory(afterServer(full, "cannot_kick_host", IDS.host), lobby(4, IDS.host)),
+  ...roomStory(afterServer(full, "cannot_kick_host"), lobby(4, IDS.host)),
 };
 export const NotEnoughPlayers = {
   name: "not_enough_players（4人そろうまで始められません。）",
-  ...roomStory(
-    afterServer(joined(lobby(2, IDS.host)), "not_enough_players", IDS.host),
-    lobby(2, IDS.host),
-  ),
+  ...roomStory(afterServer(joined(lobby(2, IDS.host)), "not_enough_players"), lobby(2, IDS.host)),
 };
 export const AlreadyStarted = {
   name: "already_started（すでに始まっています。）",
-  ...roomStory(afterServer(playing, "already_started", IDS.host), table),
+  ...roomStory(afterServer(playing, "already_started"), table),
 };
 export const WrongStep = {
   name: "wrong_step（いまはこの操作ができません。）",
-  ...roomStory(afterServer(playing, "wrong_step", IDS.host), table),
+  ...roomStory(afterServer(playing, "wrong_step"), table),
 };
 export const InvalidParticipant = {
   name: "invalid_participant（参加者を確認できません。）",
-  ...roomStory(afterServer(playing, "invalid_participant", IDS.host), table),
+  ...roomStory(afterServer(playing, "invalid_participant"), table),
 };
 export const InvalidName = {
   name: "invalid_name（表示名は1〜40文字です。）",
-  ...roomStory(afterServer(fresh, "invalid_name", IDS.mina), guest),
+  ...roomStory(afterServer(fresh, "invalid_name"), guest),
 };
 export const InvalidMessage = {
   name: "invalid_message（操作できませんでした。）",
-  ...roomStory(afterServer(playing, "invalid_message", IDS.host), table),
+  ...roomStory(afterServer(playing, "invalid_message"), table),
 };
 export const RoomExists = {
   name: "room_exists（操作できませんでした。）",
-  ...roomStory(afterServer(playing, "room_exists", IDS.host), table),
+  ...roomStory(afterServer(playing, "room_exists"), table),
 };

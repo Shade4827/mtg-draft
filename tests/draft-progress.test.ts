@@ -20,6 +20,21 @@ const people = {
   delta: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
 } as const;
 
+const publicById: Record<string, string> = {
+  [people.host]: "11111111-1111-4111-8111-111111111111",
+  [people.beta]: "22222222-2222-4222-8222-222222222222",
+  [people.gamma]: "33333333-3333-4333-8333-333333333333",
+  [people.delta]: "44444444-4444-4444-8444-444444444444",
+};
+
+const tokenHash = "cd".repeat(32);
+
+function credential(participantId: string) {
+  const publicId = publicById[participantId];
+  if (!publicId) throw new Error(participantId);
+  return { publicId, tokenHash };
+}
+
 let packSerial = 1;
 
 function card(number: number, name: string): PhysicalCard {
@@ -49,7 +64,13 @@ function run(room: RoomRecord, command: ClientCommand, random?: () => number): R
 }
 
 function table(mode: "self" | "host" = "self"): RoomRecord {
-  let room = must(createRoom(null, { participantId: people.host, displayName: "ホスト" }, 1));
+  let room = must(
+    createRoom(
+      null,
+      { participantId: people.host, displayName: "ホスト", ...credential(people.host) },
+      1,
+    ),
+  );
   const joins = [
     [people.beta, "B", 2],
     [people.gamma, "C", 3],
@@ -63,6 +84,7 @@ function table(mode: "self" | "host" = "self"): RoomRecord {
         {
           now: at,
           random: () => 0,
+          credential: credential(id),
         },
       ),
     );
@@ -147,9 +169,7 @@ describe("パック登録", () => {
     const betaView = roomView(room, people.beta);
     expect(JSON.stringify(betaView)).not.toContain("Lightning Bolt");
     expect(JSON.stringify(hostView.you)).toContain("Lightning Bolt");
-    expect(
-      betaView.participants.find((person) => person.participantId === people.host)?.registered,
-    ).toBe(true);
+    expect(betaView.participants.find((person) => person.isHost)?.registered).toBe(true);
   });
 
   it("枚数が違っても警告して保存でき、ホスト方式は最初のパックとも比べる", () => {
