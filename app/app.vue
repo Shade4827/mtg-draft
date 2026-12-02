@@ -1,5 +1,6 @@
 <template>
   <div>
+    <ShaderBackground />
     <NuxtRouteAnnouncer />
     <NuxtPage />
   </div>
