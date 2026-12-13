@@ -31,10 +31,10 @@ function started(count: number): RoomView {
 }
 
 describe("人数の表示", () => {
-  it("3 人は開始前の分数、4 人以上は N人 / 8人", () => {
-    expect(lobbyCountLabel(3)).toBe("3 / 4");
+  it("ロビーの人数は N人 / 8人", () => {
+    expect(lobbyCountLabel(1)).toBe("1人 / 8人");
+    expect(lobbyCountLabel(3)).toBe("3人 / 8人");
     expect(lobbyCountLabel(4)).toBe("4人 / 8人");
-    expect(lobbyCountLabel(7)).toBe("7人 / 8人");
     expect(lobbyCountLabel(8)).toBe("8人 / 8人");
   });
 

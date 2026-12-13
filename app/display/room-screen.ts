@@ -1,4 +1,4 @@
-import { MAX_PLAYERS, MIN_PLAYERS, type RoomView } from "#shared/draft-room";
+import { MAX_PLAYERS, type RoomView } from "#shared/draft-room";
 import { roomErrorMessage, type RoomPresence } from "#shared/room-connection";
 
 export interface RoomScreenProps {
@@ -55,7 +55,6 @@ export function roomStatusLabel(room: RoomView): string {
 }
 
 export function lobbyCountLabel(count: number): string {
-  if (count < MIN_PLAYERS) return `${count} / ${MIN_PLAYERS}`;
   return `${count}人 / ${MAX_PLAYERS}人`;
 }
 
