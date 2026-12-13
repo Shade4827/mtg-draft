@@ -31,11 +31,11 @@ function started(count: number): RoomView {
 }
 
 describe("人数の表示", () => {
-  it("3 人は開始前、4 から 7 人は上限を出し、8 人はそろったと出す", () => {
+  it("3 人は開始前の分数、4 人以上は N人 / 8人", () => {
     expect(lobbyCountLabel(3)).toBe("3 / 4");
-    expect(lobbyCountLabel(4)).toBe("4人（8人まで）");
-    expect(lobbyCountLabel(7)).toBe("7人（8人まで）");
-    expect(lobbyCountLabel(8)).toBe("8人そろいました");
+    expect(lobbyCountLabel(4)).toBe("4人 / 8人");
+    expect(lobbyCountLabel(7)).toBe("7人 / 8人");
+    expect(lobbyCountLabel(8)).toBe("8人 / 8人");
   });
 
   it("登録の分母とパック上限は、その卓の人数になる", () => {

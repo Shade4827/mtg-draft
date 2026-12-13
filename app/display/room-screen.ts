@@ -56,8 +56,7 @@ export function roomStatusLabel(room: RoomView): string {
 
 export function lobbyCountLabel(count: number): string {
   if (count < MIN_PLAYERS) return `${count} / ${MIN_PLAYERS}`;
-  if (count < MAX_PLAYERS) return `${count}人（${MAX_PLAYERS}人まで）`;
-  return `${count}人そろいました`;
+  return `${count}人 / ${MAX_PLAYERS}人`;
 }
 
 export function roomStatusIsFailure(room: RoomView): boolean {
