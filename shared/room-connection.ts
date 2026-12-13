@@ -3,6 +3,8 @@
 import {
   KICKED_CLOSE_CODE,
   LEFT_CLOSE_CODE,
+  MAX_PLAYERS,
+  MIN_PLAYERS,
   ROOM_EXPIRED_CLOSE_CODE,
   type RoomErrorCode,
   type RoomView,
@@ -31,7 +33,7 @@ export interface RoomConnectionState {
   nameInput: string;
 }
 
-export function roomErrorMessage(code: RoomErrorCode): string {
+export function roomErrorMessage(code: RoomErrorCode, playerCount?: number): string {
   switch (code) {
     case "invalid_name":
     case "need_name":
@@ -63,7 +65,7 @@ export function roomErrorMessage(code: RoomErrorCode): string {
     case "invalid_card":
       return "登録できないカードです。";
     case "too_many_packs":
-      return "パックは4つまでです。";
+      return packLimitMessage(playerCount);
     default:
       return "操作できませんでした。";
   }
@@ -99,7 +101,22 @@ export function applyRoomServerEvent(
   if (!state.room && (event.code === "room_started" || event.code === "room_full")) {
     return { ...state, presence: event.code, stopped: true, actionError: "" };
   }
-  return { ...state, actionError: roomErrorMessage(event.code) };
+  return {
+    ...state,
+    actionError: roomErrorMessage(event.code, state.room?.participants.length),
+  };
+}
+
+function packLimitMessage(playerCount: number | undefined): string {
+  if (
+    playerCount != null &&
+    Number.isInteger(playerCount) &&
+    playerCount >= MIN_PLAYERS &&
+    playerCount <= MAX_PLAYERS
+  ) {
+    return `パックは${playerCount}つまでです。`;
+  }
+  return "パックは人数までです。";
 }
 
 export function leaveRoomLocally(state: RoomConnectionState): RoomConnectionState {

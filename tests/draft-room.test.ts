@@ -5,7 +5,6 @@ import {
   hostCanKick,
   hostCanStart,
   type ParticipantRecord,
-  PLAYER_COUNT,
   type RoomCommandResult,
   type RoomRecord,
   roomView,
@@ -17,6 +16,10 @@ const ids = {
   gamma: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
   delta: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
   extra: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+  sixth: "ffffffff-ffff-4fff-8fff-ffffffffffff",
+  seventh: "abababab-abab-4aba-8aba-abababababab",
+  eighth: "bcbcbcbc-bcbc-4bcb-8bcb-bcbcbcbcbcbc",
+  ninth: "cdcdcdcd-cdcd-4cdc-8cdc-cdcdcdcdcdcd",
 } as const;
 
 const publics = {
@@ -25,7 +28,22 @@ const publics = {
   gamma: "33333333-3333-4333-8333-333333333333",
   delta: "44444444-4444-4444-8444-444444444444",
   extra: "55555555-5555-4555-8555-555555555555",
+  sixth: "66666666-6666-4666-8666-666666666666",
+  seventh: "77777777-7777-4777-8777-777777777777",
+  eighth: "88888888-8888-4888-8888-888888888888",
+  ninth: "99999999-9999-4999-8999-999999999999",
 } as const;
+
+const joinOrder = [
+  "beta",
+  "gamma",
+  "delta",
+  "extra",
+  "sixth",
+  "seventh",
+  "eighth",
+  "ninth",
+] as const;
 
 const tokenHash = "ab".repeat(32);
 
@@ -65,6 +83,17 @@ function join(
 
 function fullLobby(): RoomRecord {
   return join(join(join(lobby(), ids.beta, "B", 2), ids.gamma, "C", 3), ids.delta, "D", 4);
+}
+
+function withPlayers(count: number): RoomRecord {
+  if (count < 1 || count > joinOrder.length + 1) throw new Error("count");
+  let room = lobby();
+  for (let index = 0; index < count - 1; index += 1) {
+    const name = joinOrder[index];
+    if (!name) throw new Error("count");
+    room = join(room, ids[name], name, index + 2);
+  }
+  return room;
 }
 
 describe("ルームの作成と参加", () => {
@@ -118,13 +147,76 @@ describe("ルームの作成と参加", () => {
     ]);
   });
 
-  it("4人を超える参加は拒否する", () => {
-    const result = applyClientCommand(
-      fullLobby(),
-      { type: "hello", participantId: ids.extra, displayName: "E" },
+  it("3人では開始できず、4人目は参加できる", () => {
+    const room = withPlayers(3);
+    const start = applyClientCommand(
+      room,
+      { type: "start", participantId: ids.host, mode: "self" },
+      { now: 4, random: () => 0 },
+    );
+    expect(start).toEqual({ ok: false, code: "not_enough_players" });
+    expect(hostCanStart(roomView(room, ids.host))).toBe(false);
+    const joined = join(room, ids.delta, "D", 5);
+    expect(joined.participants).toHaveLength(4);
+    expect(hostCanStart(roomView(joined, ids.host))).toBe(true);
+  });
+
+  it("4人で開始でき、5人目も参加できる", () => {
+    const room = withPlayers(4);
+    expect(hostCanStart(roomView(room, ids.host))).toBe(true);
+    const started = applyClientCommand(
+      room,
+      { type: "start", participantId: ids.host, mode: "self" },
       { now: 5, random: () => 0 },
     );
-    expect(result).toEqual({ ok: false, code: "room_full" });
+    expect(started.ok).toBe(true);
+    if (!started.ok || started.mutation.kind !== "start") return;
+    expect(started.mutation.seats).toHaveLength(4);
+    const fifth = join(room, ids.extra, "E", 6);
+    expect(fifth.participants).toHaveLength(5);
+    expect(hostCanStart(roomView(fifth, ids.host))).toBe(true);
+  });
+
+  it("8人で開始でき、9人目は参加できない", () => {
+    const room = withPlayers(8);
+    expect(hostCanStart(roomView(room, ids.host))).toBe(true);
+    const rejected = applyClientCommand(
+      room,
+      { type: "hello", participantId: ids.ninth, displayName: "ninth" },
+      { now: 10, random: () => 0, credential: membership("ninth") },
+    );
+    expect(rejected).toEqual({ ok: false, code: "room_full" });
+    const started = applyClientCommand(
+      room,
+      { type: "start", participantId: ids.host, mode: "host" },
+      { now: 10, random: () => 0 },
+    );
+    expect(started.ok).toBe(true);
+    if (!started.ok || started.mutation.kind !== "start") return;
+    expect(started.mutation.seats).toHaveLength(8);
+    expect(new Set(started.room.participants.map((participant) => participant.seat))).toEqual(
+      new Set([1, 2, 3, 4, 5, 6, 7, 8]),
+    );
+    expect(started.room.draft?.players).toHaveLength(8);
+  });
+
+  it("9人のロビーは開始できない", () => {
+    const room = withPlayers(8);
+    room.participants.push({
+      participantId: ids.ninth,
+      publicId: publics.ninth,
+      tokenHash,
+      displayName: "ninth",
+      seat: null,
+      joinedAt: 20,
+    });
+    expect(hostCanStart(roomView(room, ids.host))).toBe(false);
+    const start = applyClientCommand(
+      room,
+      { type: "start", participantId: ids.host, mode: "self" },
+      { now: 21, random: () => 0 },
+    );
+    expect(start).toEqual({ ok: false, code: "room_full" });
   });
 
   it("表示名が無い hello は参加にならない", () => {
@@ -267,7 +359,7 @@ describe("追い出し", () => {
 });
 
 describe("席順", () => {
-  it("4人未満では開始できない", () => {
+  it("2人では開始できない", () => {
     const result = applyClientCommand(
       join(lobby(), ids.beta, "B", 2),
       { type: "start", participantId: ids.host, mode: "self" },
@@ -314,7 +406,7 @@ describe("席順", () => {
     expect(seats[ids.beta]).toBe(1);
     expect(seats[ids.gamma]).toBe(2);
     expect(seats[ids.delta]).toBe(3);
-    expect(result.mutation.seats).toHaveLength(PLAYER_COUNT);
+    expect(result.mutation.seats).toHaveLength(4);
     const view = roomView(result.room);
     expect(view.participants.map((participant) => participant.seat)).toEqual([1, 2, 3, 4]);
     expect(hostCanStart(view)).toBe(false);

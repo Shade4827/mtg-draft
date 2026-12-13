@@ -6,7 +6,6 @@ import {
   createRoom,
   parseServerEvent,
   type PhysicalCard,
-  PLAYER_COUNT,
   type RoomCommandOptions,
   type RoomCommandResult,
   type RoomRecord,
@@ -18,13 +17,32 @@ const people = {
   beta: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
   gamma: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
   delta: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+  fifth: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+  sixth: "ffffffff-ffff-4fff-8fff-ffffffffffff",
+  seventh: "abababab-abab-4aba-8aba-abababababab",
+  eighth: "bcbcbcbc-bcbc-4bcb-8bcb-bcbcbcbcbcbc",
 } as const;
+
+const roster = [
+  people.host,
+  people.beta,
+  people.gamma,
+  people.delta,
+  people.fifth,
+  people.sixth,
+  people.seventh,
+  people.eighth,
+] as const;
 
 const publicById: Record<string, string> = {
   [people.host]: "11111111-1111-4111-8111-111111111111",
   [people.beta]: "22222222-2222-4222-8222-222222222222",
   [people.gamma]: "33333333-3333-4333-8333-333333333333",
   [people.delta]: "44444444-4444-4444-8444-444444444444",
+  [people.fifth]: "55555555-5555-4555-8555-555555555555",
+  [people.sixth]: "66666666-6666-4666-8666-666666666666",
+  [people.seventh]: "77777777-7777-4777-8777-777777777777",
+  [people.eighth]: "88888888-8888-4888-8888-888888888888",
 };
 
 const tokenHash = "cd".repeat(32);
@@ -64,32 +82,30 @@ function run(room: RoomRecord, command: ClientCommand, random?: () => number): R
 }
 
 function table(mode: "self" | "host" = "self"): RoomRecord {
+  return sizedTable(4, mode);
+}
+
+function sizedTable(count: number, mode: "self" | "host" = "self"): RoomRecord {
+  const ids = roster.slice(0, count);
+  const host = ids[0];
+  if (!host || ids.length !== count) throw new Error("count");
   let room = must(
-    createRoom(
-      null,
-      { participantId: people.host, displayName: "ホスト", ...credential(people.host) },
-      1,
-    ),
+    createRoom(null, { participantId: host, displayName: "ホスト", ...credential(host) }, 1),
   );
-  const joins = [
-    [people.beta, "B", 2],
-    [people.gamma, "C", 3],
-    [people.delta, "D", 4],
-  ] as const;
-  for (const [id, name, at] of joins) {
+  ids.slice(1).forEach((id, index) => {
     room = must(
       applyClientCommand(
         room,
-        { type: "hello", participantId: id, displayName: name },
+        { type: "hello", participantId: id, displayName: `P${index + 2}` },
         {
-          now: at,
+          now: index + 2,
           random: () => 0,
           credential: credential(id),
         },
       ),
     );
-  }
-  return run(room, { type: "start", participantId: people.host, mode });
+  });
+  return run(room, { type: "start", participantId: host, mode });
 }
 
 function save(
@@ -110,11 +126,15 @@ function save(
 
 describe("席とパスの向き", () => {
   it("1 と 3 は次の席、2 は前の席へ渡す", () => {
-    expect(passTargetSeat(1, 1, PLAYER_COUNT)).toBe(2);
-    expect(passTargetSeat(4, 1, PLAYER_COUNT)).toBe(1);
-    expect(passTargetSeat(1, 2, PLAYER_COUNT)).toBe(4);
-    expect(passTargetSeat(2, 2, PLAYER_COUNT)).toBe(1);
-    expect(passTargetSeat(4, 3, PLAYER_COUNT)).toBe(1);
+    expect(passTargetSeat(1, 1, 4)).toBe(2);
+    expect(passTargetSeat(4, 1, 4)).toBe(1);
+    expect(passTargetSeat(1, 2, 4)).toBe(4);
+    expect(passTargetSeat(2, 2, 4)).toBe(1);
+    expect(passTargetSeat(4, 3, 4)).toBe(1);
+    expect(passTargetSeat(8, 1, 8)).toBe(1);
+    expect(passTargetSeat(1, 2, 8)).toBe(8);
+    expect(passTargetSeat(7, 2, 8)).toBe(6);
+    expect(passTargetSeat(8, 3, 8)).toBe(1);
   });
 });
 
@@ -229,6 +249,55 @@ describe("パック登録", () => {
     });
     // random が 0.999 のときは並びを変えない。席 1 から A, B, C, D。
     expect(names).toEqual(["A", "B", "C", "D"]);
+  });
+
+  it("8 人では 8 パックで配り、最後の席から 1 へ渡す", () => {
+    let room = sizedTable(8);
+    const ids = roster.slice(0, 8);
+    ids.forEach((id, index) => {
+      room = save(room, id, [
+        card(100 + index * 2, `A${index}`),
+        card(101 + index * 2, `B${index}`),
+      ]);
+      if (index < 7) expect(room.draft?.step).toBe("register");
+    });
+    expect(room.draft?.step).toBe("pick");
+    const last = ids[7];
+    const picked = room.draft?.players.find((player) => player.participantId === last)?.hand?.[0];
+    if (!last || !picked) throw new Error("hand");
+    expect(picked.nameEn).toBe("A7");
+    room = run(room, { type: "select_card", participantId: last, cardId: picked.cardId });
+    room = run(room, { type: "confirm_pick", participantId: last });
+    const host = room.draft?.players.find((player) => player.participantId === ids[0]);
+    expect(host?.queue[0]?.map((item) => item.nameEn)).toEqual(["B7"]);
+  });
+
+  it("ホスト方式は参加人数を超えるパックを拒否する", () => {
+    for (const count of [4, 8]) {
+      let room = sizedTable(count, "host");
+      for (let index = 0; index < count - 1; index += 1) {
+        room = save(room, people.host, [card(400 + count * 10 + index, `P${count}-${index}`)]);
+        expect(room.draft?.step).toBe("register");
+      }
+      const packs = room.draft?.packs;
+      const sample = packs?.[0];
+      if (!packs || !sample) throw new Error("packs");
+      packs.push({
+        ...sample,
+        packId: `12121212-1212-4121-8121-${count.toString(16).padStart(12, "0")}`,
+      });
+      const rejected = applyClientCommand(
+        room,
+        {
+          type: "save_pack",
+          participantId: people.host,
+          cards: [card(490 + count, `Over${count}`)],
+          confirmCount: true,
+        },
+        options(),
+      );
+      expect(rejected).toEqual({ ok: false, code: "too_many_packs" });
+    }
   });
 });
 

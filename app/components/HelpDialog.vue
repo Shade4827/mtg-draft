@@ -76,7 +76,7 @@ const steps: { icon: IconName; title: string; text: string }[] = [
           注意事項
         </h3>
         <ul>
-          <li>4人でドラフトします。</li>
+          <li>4人から8人でドラフトします。</li>
           <li>ドラフトは3巡です。</li>
           <li>開始前に部屋を出ると、参加者から外れます。</li>
           <li>24時間たつと、部屋は消えます。</li>

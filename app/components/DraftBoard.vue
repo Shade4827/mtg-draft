@@ -34,6 +34,7 @@ const props = defineProps<{
   draft: DraftPublicView;
   you: YourDraftView;
   isHost: boolean;
+  playerCount: number;
 }>();
 
 const emit = defineEmits<{
@@ -380,6 +381,7 @@ function savePack(): void {
     :draft="draft"
     :you="you"
     :is-host="isHost"
+    :player-count="playerCount"
     :query="query"
     :results="results"
     :searching="searching"

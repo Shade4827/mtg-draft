@@ -25,11 +25,11 @@ export const GuestShort = {
   ...roomStory(joined(guestShort), guestShort),
 };
 export const HostFull = {
-  name: "4人そろい・主催者（開始方法の選択）",
+  name: "4人（8人まで）・主催者（開始方法の選択）",
   ...roomStory(joined(hostFull), hostFull),
 };
 export const GuestFull = {
-  name: "4人そろい・参加者",
+  name: "4人（8人まで）・参加者",
   ...roomStory(joined(guestFull), guestFull),
 };
 export const Copied = {

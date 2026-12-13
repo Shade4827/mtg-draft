@@ -24,7 +24,13 @@ export type {
   YourPackView,
 } from "./draft-progress";
 
-export const PLAYER_COUNT = 4;
+// 開始できる人数。4 人未満では始めず、8 人を超える参加は受けない。
+export const MIN_PLAYERS = 4;
+export const MAX_PLAYERS = 8;
+
+export function canStartWith(playerCount: number): boolean {
+  return playerCount >= MIN_PLAYERS && playerCount <= MAX_PLAYERS;
+}
 
 // 仕様に長さは無い。空文字と過大な入力だけを落とすための上限。
 export const MAX_DISPLAY_NAME_LENGTH = 40;
@@ -254,7 +260,7 @@ export function roomView(room: RoomRecord, viewerId: string | null = null): Room
 }
 
 export function hostCanStart(view: RoomView): boolean {
-  return view.phase === "lobby" && view.youAreHost && view.participants.length === PLAYER_COUNT;
+  return view.phase === "lobby" && view.youAreHost && canStartWith(view.participants.length);
 }
 
 export function hostCanKick(view: RoomView, targetPublicId: string): boolean {
@@ -333,7 +339,7 @@ function applyHello(
     return succeed(existing, { kind: "none" }, false);
   }
   if (existing.phase !== "lobby") return fail("room_started");
-  if (existing.participants.length >= PLAYER_COUNT) return fail("room_full");
+  if (existing.participants.length >= MAX_PLAYERS) return fail("room_full");
   if (command.displayName === undefined) return fail("need_name");
   const displayName = normalizeDisplayName(command.displayName);
   if (!displayName) return fail("invalid_name");
@@ -433,7 +439,8 @@ function applyStart(
   if (!existing) return fail("room_gone");
   if (existing.hostParticipantId !== command.participantId) return fail("not_host");
   if (existing.phase !== "lobby") return fail("already_started");
-  if (existing.participants.length !== PLAYER_COUNT) return fail("not_enough_players");
+  if (existing.participants.length < MIN_PLAYERS) return fail("not_enough_players");
+  if (existing.participants.length > MAX_PLAYERS) return fail("room_full");
   if (command.mode !== "self" && command.mode !== "host") return fail("invalid_message");
   const participants = assignSeats(existing.participants, random);
   const seats = participants.map((participant) => {
@@ -460,6 +467,8 @@ function applyDraft(
   if (!existing) return fail("room_gone");
   if (!findParticipant(existing, command.participantId)) return fail("not_in_room");
   if (existing.phase !== "started" || !existing.draft) return fail("wrong_step");
+  const playerCount = seatedPlayerCount(existing);
+  if (playerCount == null) return fail("wrong_step");
   if (!options.nextId) throw new Error("nextId is required");
   const result = applyDraftCommand(existing.draft, {
     actorId: command.participantId,
@@ -468,7 +477,7 @@ function applyDraft(
       participantId: participant.participantId,
       seat: participant.seat,
     })),
-    playerCount: PLAYER_COUNT,
+    playerCount,
     command,
     random: options.random,
     nextId: options.nextId,
@@ -481,12 +490,12 @@ function applyDraft(
   );
 }
 
-// 席番号は 1 から 4。番号が増える向きが反時計回りで、1・3 巡目のパスと同じ。
+// 席番号は 1 から参加人数まで。番号が増える向きが反時計回りで、1・3 巡目のパスと同じ。
 function assignSeats(
   participants: readonly ParticipantRecord[],
   random: () => number,
 ): ParticipantRecord[] {
-  // 席番号の 1→2→3→4 は反時計回り。シャッフルは誰が何番かを決めるだけで、向きは変えない。
+  // 席番号の 1 から人数までは反時計回り。シャッフルは誰が何番かを決めるだけで、向きは変えない。
   const order = shuffleCopy(
     participants.map((participant) => participant.participantId),
     random,
@@ -496,6 +505,27 @@ function assignSeats(
     ...participant,
     seat: seatOf.get(participant.participantId) ?? null,
   }));
+}
+
+// 開始済みの席が 1 から人数まで一通りあるとき、その人数を返す。
+function seatedPlayerCount(room: RoomRecord): number | null {
+  if (room.phase !== "started" || room.draft == null) return null;
+  const count = room.participants.length;
+  if (!canStartWith(count)) return null;
+  const seats = new Set<number>();
+  const ids = new Set<string>();
+  for (const participant of room.participants) {
+    const seat = participant.seat;
+    if (seat == null || seat < 1 || seat > count || seats.has(seat)) return null;
+    seats.add(seat);
+    ids.add(participant.participantId);
+  }
+  if (seats.size !== count || ids.size !== count) return null;
+  if (room.draft.players.length !== count) return null;
+  for (const player of room.draft.players) {
+    if (!ids.has(player.participantId)) return null;
+  }
+  return count;
 }
 
 function findParticipant(room: RoomRecord, participantId: string): ParticipantRecord | undefined {

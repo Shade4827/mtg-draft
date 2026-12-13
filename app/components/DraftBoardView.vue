@@ -146,13 +146,13 @@ function saveFile(filename: string, contents: string, mime: string): void {
       <section class="panel stack">
         <div class="section-head">
           <h2>{{ heading }}</h2>
-          <p class="muted">{{ registerModeText(draft.mode, isHost) }}</p>
+          <p class="muted">{{ registerModeText(draft.mode, isHost, playerCount) }}</p>
         </div>
         <p v-if="draft.confirmedCount != null" class="chip">
           この巡は {{ draft.confirmedCount }} 枚
         </p>
         <p v-if="draft.mode === 'host' && !isHost" class="muted">
-          登録 {{ draft.registeredPackCount }} / 4
+          登録 {{ draft.registeredPackCount }} / {{ playerCount }}
         </p>
         <p v-else-if="!you.canRegister" class="muted">登録済み</p>
         <form v-else class="editor" @submit.prevent="emit('save')">
