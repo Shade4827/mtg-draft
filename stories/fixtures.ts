@@ -281,6 +281,7 @@ export function draftScene(input: {
       draft,
       you,
       isHost: input.viewerId === IDS.host,
+      playerCount: roster.length,
       query: "",
       results: [],
       searching: false,

@@ -232,6 +232,7 @@ async function copyUrl(): Promise<void> {
         :draft="room.draft"
         :you="room.you"
         :is-host="isHost"
+        :player-count="room.participants.length"
         @command="sendDraft"
       />
     </template>

@@ -9,7 +9,7 @@ import {
   type RoomView,
   type ServerEvent,
 } from "../shared/draft-room";
-import { ROOM_RETENTION_MS } from "../shared/room-retention";
+import { ROOM_RETENTION_MS, SCHEMA_VERSION } from "../shared/room-retention";
 import { sha256Hex } from "../shared/room-token";
 import { RoomSession, type RoomSocket, type SqlValue } from "../worker/room-session";
 
@@ -689,6 +689,240 @@ describe("Durable Object の SQLite", () => {
     expect(lastEvent(beta)).toEqual({ type: "error", code: "invalid_participant" });
     expect(beta.deserializeAttachment()).toBeNull();
     expect(cleanupAt(lobby.store)).toBe(lobby.clock.now + ROOM_RETENTION_MS);
+  });
+});
+
+function storedParticipantId(index: number): string {
+  const known = [people.host, people.beta, people.gamma, people.delta];
+  return known[index - 1] ?? `a0a0a0a0-a0a0-4a0a-8a0a-${index.toString(16).padStart(12, "0")}`;
+}
+
+function storedPublicId(index: number): string {
+  return `12121212-1212-4121-8121-${index.toString(16).padStart(12, "0")}`;
+}
+
+async function createStoredV2(
+  store: SqliteRoomStore,
+  input: {
+    phase: "lobby" | "started";
+    count: number;
+    draft: ReturnType<typeof initialDraft> | null;
+  },
+): Promise<void> {
+  store.sql.exec(
+    `CREATE TABLE room (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      phase TEXT NOT NULL,
+      host_participant_id TEXT NOT NULL,
+      activity_at INTEGER NOT NULL DEFAULT 0,
+      cleanup_at INTEGER NOT NULL DEFAULT 0
+    )`,
+  );
+  store.sql.exec(
+    `CREATE TABLE participants (
+      participant_id TEXT PRIMARY KEY,
+      display_name TEXT NOT NULL,
+      seat INTEGER,
+      joined_at INTEGER NOT NULL,
+      public_id TEXT,
+      token_hash TEXT
+    )`,
+  );
+  store.sql.exec(
+    `CREATE TABLE draft_state (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      state_json TEXT NOT NULL
+    )`,
+  );
+  store.sql.exec(
+    `CREATE TABLE meta (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      schema_version INTEGER NOT NULL
+    )`,
+  );
+  store.sql.exec(
+    "INSERT INTO room (id, phase, host_participant_id, activity_at, cleanup_at) VALUES (1, ?, ?, ?, ?)",
+    input.phase,
+    people.host,
+    1_700_000_000_000,
+    1_700_000_000_000 + ROOM_RETENTION_MS,
+  );
+  store.sql.exec("INSERT INTO meta (id, schema_version) VALUES (1, ?)", SCHEMA_VERSION);
+  for (let index = 1; index <= input.count; index += 1) {
+    const participantId = storedParticipantId(index);
+    const token = index.toString(16).padStart(64, "0");
+    tokens.set(participantId, token);
+    store.sql.exec(
+      "INSERT INTO participants (participant_id, display_name, seat, joined_at, public_id, token_hash) VALUES (?, ?, ?, ?, ?, ?)",
+      participantId,
+      index === 1 ? "ホスト" : `P${index}`,
+      input.phase === "started" ? index : null,
+      index,
+      storedPublicId(index),
+      await sha256Hex(token),
+    );
+  }
+  if (input.draft) {
+    store.sql.exec(
+      "INSERT INTO draft_state (id, state_json) VALUES (1, ?)",
+      JSON.stringify(input.draft),
+    );
+  }
+}
+
+function storedIds(count: number): string[] {
+  return Array.from({ length: count }, (_, index) => storedParticipantId(index + 1));
+}
+
+function schemaVersion(store: SqliteRoomStore): number | null {
+  const rows = store.sql
+    .exec<{ schema_version: SqlValue }>("SELECT schema_version FROM meta WHERE id = 1")
+    .toArray();
+  const version = rows[0]?.schema_version;
+  return typeof version === "number" ? version : null;
+}
+
+describe("版 2 の人数", () => {
+  it("4 人の開始済み卓は、パックが 4 つそろうまで配らず、表の版も列も変えない", async () => {
+    const h = harness();
+    const draft = initialDraft(storedIds(4), "host");
+    await createStoredV2(h.store, { phase: "started", count: 4, draft });
+    const session = h.open();
+    await boot(session);
+    expect(schemaVersion(h.store)).toBe(2);
+    const columns = h.store.sql
+      .exec<{ name: string }>("PRAGMA table_info(room)")
+      .toArray()
+      .map((row) => row.name);
+    expect(columns).not.toContain("player_count");
+
+    const host = new FakeSocket();
+    h.sockets.push(host);
+    await sayHello(session, host, people.host);
+    await session.handleMessage(
+      host,
+      text({
+        type: "save_pack",
+        participantId: people.host,
+        cards: [card(1, "One")],
+        confirmCount: true,
+      }),
+    );
+    expect(lastState(host).draft?.step).toBe("register");
+    expect(lastState(host).draft?.registeredPackCount).toBe(1);
+    for (let index = 2; index <= 4; index += 1) {
+      await session.handleMessage(
+        host,
+        text({
+          type: "save_pack",
+          participantId: people.host,
+          cards: [card(index, `C${index}`)],
+          confirmCount: true,
+        }),
+      );
+    }
+    expect(lastState(host).draft?.step).toBe("pick");
+    expect(schemaVersion(h.store)).toBe(2);
+  });
+
+  it("8 人の開始済み卓は、8 つ目のパックで配る", async () => {
+    const h = harness();
+    const draft = initialDraft(storedIds(8), "host");
+    await createStoredV2(h.store, { phase: "started", count: 8, draft });
+    const session = h.open();
+    await boot(session);
+    const host = new FakeSocket();
+    h.sockets.push(host);
+    await sayHello(session, host, people.host);
+    for (let index = 1; index <= 7; index += 1) {
+      await session.handleMessage(
+        host,
+        text({
+          type: "save_pack",
+          participantId: people.host,
+          cards: [card(10 + index, `E${index}`)],
+          confirmCount: true,
+        }),
+      );
+      expect(lastState(host).draft?.step).toBe("register");
+    }
+    await session.handleMessage(
+      host,
+      text({
+        type: "save_pack",
+        participantId: people.host,
+        cards: [card(18, "E8")],
+        confirmCount: true,
+      }),
+    );
+    expect(lastState(host).draft?.step).toBe("pick");
+    expect(schemaVersion(h.store)).toBe(2);
+  });
+
+  it("3 人と 9 人の開始済み卓は操作を拒否し、JSON を残す", async () => {
+    for (const count of [3, 9]) {
+      const h = harness();
+      const draft = initialDraft(storedIds(count), "self");
+      const json = JSON.stringify(draft);
+      await createStoredV2(h.store, { phase: "started", count, draft });
+      const session = h.open();
+      await boot(session);
+      const host = new FakeSocket();
+      h.sockets.push(host);
+      await sayHello(session, host, people.host);
+      await session.handleMessage(
+        host,
+        text({
+          type: "save_pack",
+          participantId: people.host,
+          cards: [card(30 + count, "Late")],
+          confirmCount: true,
+        }),
+      );
+      expect(lastEvent(host)).toEqual({ type: "error", code: "wrong_step" });
+      expect(stateJson(h.store)).toBe(json);
+      expect(schemaVersion(h.store)).toBe(2);
+    }
+  });
+
+  it("版 2 のロビーは 3 人では始められず、4 人にはまだ入れ、8 人を超えると拒む", async () => {
+    const short = harness();
+    await createStoredV2(short.store, { phase: "lobby", count: 3, draft: null });
+    const shortSession = short.open();
+    await boot(shortSession);
+    const shortHost = new FakeSocket();
+    short.sockets.push(shortHost);
+    await sayHello(shortSession, shortHost, people.host);
+    await shortSession.handleMessage(
+      shortHost,
+      text({ type: "start", participantId: people.host, mode: "self" }),
+    );
+    expect(lastEvent(shortHost)).toEqual({ type: "error", code: "not_enough_players" });
+
+    const open = harness();
+    await createStoredV2(open.store, { phase: "lobby", count: 4, draft: null });
+    const openSession = open.open();
+    await boot(openSession);
+    const fifth = new FakeSocket();
+    open.sockets.push(fifth);
+    const fifthId = storedParticipantId(5);
+    await sayHello(openSession, fifth, fifthId, "E");
+    expect(lastState(fifth).participants).toHaveLength(5);
+    expect(schemaVersion(open.store)).toBe(2);
+
+    const full = harness();
+    await createStoredV2(full.store, { phase: "lobby", count: 8, draft: null });
+    const fullSession = full.open();
+    await boot(fullSession);
+    const ninth = new FakeSocket();
+    full.sockets.push(ninth);
+    await sayHello(fullSession, ninth, storedParticipantId(9), "I");
+    expect(lastEvent(ninth)).toEqual({ type: "error", code: "room_full" });
+    const names = full.store.sql
+      .exec<{ participant_id: string }>("SELECT participant_id FROM participants")
+      .toArray();
+    expect(names).toHaveLength(8);
+    expect(schemaVersion(full.store)).toBe(2);
   });
 });
 

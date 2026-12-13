@@ -17,6 +17,7 @@ export interface DraftFormState {
 
 export interface DraftBoardViewProps extends DraftFormState {
   isHost: boolean;
+  playerCount: number;
   query: string;
   results: CardSummary[];
   searching: boolean;
@@ -42,8 +43,12 @@ export function roundLabel(draft: DraftPublicView): string {
   return `${draft.round}巡目`;
 }
 
-export function registerModeText(mode: DraftPublicView["mode"], isHost: boolean): string {
-  if (mode === "host") return isHost ? "4人分を登録" : "主催者が登録";
+export function registerModeText(
+  mode: DraftPublicView["mode"],
+  isHost: boolean,
+  playerCount: number,
+): string {
+  if (mode === "host") return isHost ? `${playerCount}人分を登録` : "主催者が登録";
   return "自分のパックを登録";
 }
 

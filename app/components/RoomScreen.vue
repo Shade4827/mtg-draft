@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { hostCanKick, hostCanStart, PLAYER_COUNT } from "#shared/draft-room";
+import { canStartWith, hostCanKick, hostCanStart } from "#shared/draft-room";
 import {
   leavePromptCopy,
   presenceIsFailure,
@@ -133,7 +133,7 @@ function confirmLeave(): void {
             </li>
           </ul>
           <p
-            v-if="!isHost && room.phase === 'lobby' && room.participants.length === PLAYER_COUNT"
+            v-if="!isHost && room.phase === 'lobby' && canStartWith(room.participants.length)"
             class="muted"
           >
             主催者の開始待ち
@@ -155,7 +155,7 @@ function confirmLeave(): void {
               @click="emit('start', 'host')"
             >
               <AppIcon name="star" />
-              <span>主催者が4人分を登録して始める</span>
+              <span>主催者が全員分を登録して始める</span>
             </button>
           </div>
           <button type="button" class="btn btn-danger" @click="askingLeave = true">

@@ -1,4 +1,4 @@
-import { PLAYER_COUNT, type RoomView } from "#shared/draft-room";
+import { MAX_PLAYERS, type RoomView } from "#shared/draft-room";
 import { roomErrorMessage, type RoomPresence } from "#shared/room-connection";
 
 export interface RoomScreenProps {
@@ -44,19 +44,18 @@ export function presenceIsFailure(presence: RoomPresence): boolean {
 }
 
 export function roomStatusLabel(room: RoomView): string {
-  if (room.phase === "lobby") {
-    if (room.participants.length < PLAYER_COUNT) {
-      return `${room.participants.length} / ${PLAYER_COUNT}`;
-    }
-    return "4人そろいました";
-  }
+  if (room.phase === "lobby") return lobbyCountLabel(room.participants.length);
   const draft = room.draft;
   if (!draft) return "進行がありません。";
   if (draft.step === "register") {
-    return `${draft.round}巡目 · 登録 ${draft.registeredPackCount} / 4`;
+    return `${draft.round}巡目 · 登録 ${draft.registeredPackCount} / ${room.participants.length}`;
   }
   if (draft.step === "pick") return `${draft.round}巡目 · ピック中`;
   return "3巡が終わりました";
+}
+
+export function lobbyCountLabel(count: number): string {
+  return `${count}人 / ${MAX_PLAYERS}人`;
 }
 
 export function roomStatusIsFailure(room: RoomView): boolean {
