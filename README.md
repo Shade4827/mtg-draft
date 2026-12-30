@@ -14,14 +14,14 @@
 | ツールチェーン       | [Vite+](https://viteplus.dev)（`vite-plus` / `vp`）。作成、依存関係のインストール、フォーマット、リント、型チェック、ユニットテスト |
 | サーバ               | Nitro `cloudflare_module`（Cloudflare Workers）                                                                                     |
 | デプロイ設定         | Wrangler（`wrangler.jsonc`）。Worker 名は `mtg-draft`                                                                               |
-| パッケージマネージャ | pnpm 12.18.0（`packageManager` で固定）。操作は Vite+ の `vp` に任せる                                                              |
+| パッケージマネージャ | pnpm 12.31.0（`packageManager` で固定）。操作は Vite+ の `vp` に任せる                                                              |
 
 Vite+ は Vite 8 / Rolldown を Nuxt のバンドラとして使います。Nuxt 4.6 の `@nuxt/vite-builder` は Vite 8 を要求します。`pnpm-workspace.yaml` の `overrides` で `vite` を `@voidzero-dev/vite-plus-core@1.5.0` に、`vitest` を Vite+ 同梱の 5.1.0 に揃えます。ビルドログには `Vite 8.x via Vite+` と出ます。
 
 ## 前提
 
-- Node.js 26（Active LTS、コードネーム Lithium）。版の正はルートの `.node-version`（中身はメジャーの `26`）です。パッチは各ツールが 26 系の最新を取ります。`package.json` の `engines.node` は `>=26` で、26 未満を入れない下限です。GitHub Actions も `.node-version` を読みます。
-- pnpm 12.18.0。`package.json` の `packageManager` で固定しています。普段は `vp` がこの版を取得するので、pnpm を別に入れる必要はありません。
+- Node.js 26（Active LTS、コードネーム Lithium）。版の正はルートの `.node-version`（中身はメジャーの `26`）です。パッチは各ツールが 26 系の最新を取ります。`package.json` の `engines.node` は `>=26` で、26 未満を入れない下限です。GitHub Actions と Workers Builds も `.node-version` を読みます。
+- pnpm 12.31.0。`package.json` の `packageManager` で固定しています。普段は `vp` がこの版を取得するので、pnpm を別に入れる必要はありません。Workers Builds もこの `packageManager` を読みます。
 - Vite+ の `vp` コマンド。プロジェクトの devDependency `vite-plus` がローカルの `vp` を提供します。グローバルに入れておくと、どのディレクトリからでも同じコマンド名で呼べます。依存関係の追加や削除も `vp add` と `vp remove` を使います。
 
 ## 環境構築
@@ -48,7 +48,7 @@ Vite+ は Vite 8 / Rolldown を Nuxt のバンドラとして使います。Nuxt
    vp install
    ```
 
-   `vp install` は下で pnpm 12.18.0 を使います。ロックファイルは `pnpm-lock.yaml` です。
+   `vp install` は下で pnpm 12.31.0 を使います。ロックファイルは `pnpm-lock.yaml` です。
 
 5. `postinstall` で `nuxt prepare` が走り、`.nuxt` の型が生成されます。pnpm は依存パッケージの install script を既定で実行しません。`esbuild` と `workerd`（Wrangler のローカル実行に必要）は `pnpm-workspace.yaml` の `allowBuilds` で許可してあります。
 
@@ -216,7 +216,7 @@ nuxt.config.ts       Nuxt / Nitro（cloudflare_module）
 vite.config.ts       Vite+ のフォーマット、リント、テスト。アプリのバンドラ設定ではない
 pnpm-workspace.yaml  pnpm の overrides と allowBuilds
 pnpm-lock.yaml       pnpm のロックファイル
-.node-version        Node.js の版。メジャーの 26。GitHub Actions と Vite+ が読む
+.node-version        Node.js の版。メジャーの 26。GitHub Actions、Workers Builds、Vite+ が読む
 wrangler.jsonc       Worker 名、D1、Durable Object、回数制限、compatibility_date。main と assets は書かない
 ```
 
@@ -327,6 +327,8 @@ vp run dev
 3. 自分のドメインをこの Worker に付けるときは、Cloudflare ダッシュボードの Workers → `mtg-draft` → ドメインとルートを使います。`wrangler.jsonc` の `routes` はコメントのままです。ダッシュボードでルートを作ったあと、コメントを外し、パターンを自分のドメインに書き換えて宣言することもできます。
 
 4. 自分のドメインで公開するときは、`shared/site.ts` の `host` と `url` をそのドメインにします。ページの URL と、`POST /api/*` が許可する `Origin` は、この `url` を使います。
+
+Workers Builds の Node.js はルートの `.node-version`（メジャーの `26`）から決まり、pnpm は `package.json` の `packageManager`（`pnpm@12.31.0`）から決まります。ダッシュボードのビルド変数に `NODE_VERSION` や `PNPM_VERSION` を置いている場合は、リポジトリの指定と食い違わないように外すか揃えてください。`packageManager` があるときは、pnpm の版は `PNPM_VERSION` より `packageManager` が優先されます。
 
 プルリクエストのプレビュー（Workers Builds の Preview URL）には `wrangler.jsonc` の `previews` が必要です。D1 は、上で置き換えた自分の `database_id` を本番とプレビューの両方に書きます。Durable Object のバインディング `ROOMS` は、本番と `previews.durable_objects.bindings` の両方にあります。クラスと migrations はトップレベルです。本番のカスタムドメインはプレビューに付きません。回数制限の `namespace_id` も、本番と `previews.ratelimits` で同じ自分の値にします。
 
