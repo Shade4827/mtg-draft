@@ -15,7 +15,7 @@
 
 ## コマンド
 
-パッケージマネージャは pnpm 12.18.0（`packageManager`）で、操作は Vite+ に任せる。`npm` も `pnpm` も直接呼ばない。
+パッケージマネージャは pnpm 12.31.0（`packageManager`）で、操作は Vite+ に任せる。`npm` も `pnpm` も直接呼ばない。
 
 Node.js の版は `.node-version` で管理する。中身はメジャーの `26` で、パッチはツールが 26 系の最新を取る。`package.json` の `engines.node` は `>=26` の下限であり、版の指定そのものではない。
 
