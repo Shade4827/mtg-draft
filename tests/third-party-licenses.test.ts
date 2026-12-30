@@ -9,6 +9,7 @@ const licenseFiles = [
   ["vue", "node_modules/vue/LICENSE"],
   ["vue-router", "node_modules/vue-router/LICENSE"],
   ["nuxt", "node_modules/nuxt/LICENSE"],
+  ["three", "node_modules/three/LICENSE"],
 ] as const;
 
 describe("第三者ライセンス", () => {

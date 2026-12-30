@@ -18,5 +18,6 @@ function goHome(): void {
 </script>
 
 <template>
+  <ShaderBackground />
   <ErrorScreen :status-code="statusCode" @home="goHome" />
 </template>
